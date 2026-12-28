@@ -25,6 +25,15 @@ const SWIRL = 1.7;
 const CAMERA_Z = 12;
 const CHAMPAGNE = '#dfc798'; // the light of the scene when no wish was made
 
+// The dust of the digits under the pointer, in world units: the digits are about 5
+// high. The passing pointer carries the light grains near it, the heavy ones
+// hold the outline of the digits; a soft spring brings each one home at its own pace.
+// A pointer at rest does nothing.
+const STIR_RADIUS = 0.6;
+const STIR_SPEED = 7; // a faster gesture does not carry the dust any further
+const STIR_GRIP = 9; // how quickly a grain takes the speed of the gesture
+const STIR_RETURN = [30, 6]; // stiffness of the springs, from the heaviest grain
+
 const glsl = (value) => value.toFixed(4);
 
 // Dust leaves the rings, spirals into the centre behind the four stars, then
@@ -36,6 +45,7 @@ const vertexShader = `
   attribute vec3 aBurst;
   attribute vec3 aSeed; // x: departure delay, y: landing order, z: phase
   attribute vec3 aStream;
+  attribute vec2 aPush; // displacement by the pointer
   attribute vec3 aGrain; // x: size in CSS pixels, y: brightness, z: accent share
   uniform float uProgress;
   uniform float uTime;
@@ -68,12 +78,14 @@ const vertexShader = `
     place.x += sin(uTime * 0.55 + aSeed.z) * drift;
     place.y += cos(uTime * 0.48 + aSeed.z * 1.7) * drift;
 
+    place.xy += aPush * form;
+
     vec4 view = modelViewMatrix * vec4(place, 1.0);
     gl_Position = projectionMatrix * view;
     gl_PointSize = aGrain.x * uPixelRatio * (${glsl(CAMERA_Z)} / -view.z);
 
     float twinkle = 1.0 + sin(uTime * 1.3 + aSeed.z * 3.0) * 0.14 * uStillness;
-    vColor = mix(aStream, mix(uGold, uAccent, aGrain.z), form) * aGrain.y * twinkle;
+    vColor = mix(aStream, mix(uGold, uAccent, aGrain.z), form) * aGrain.y * twinkle * (1.0 + min(length(aPush) * 0.8, 0.35));
     vAlpha = mix(mix(0.42, 0.12, gather), 0.96, form) * smoothstep(0.02, 0.2, uProgress);
   }
 `;
@@ -206,6 +218,7 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
   let disposed = false;
   let points = null;
   let pointCount = 0;
+  let grains = null;
   const clock = new THREE.Clock();
   const uniforms = {
     uProgress: { value: easedProgress },
@@ -301,6 +314,18 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
       geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(pointCount * 3), 3));
     });
     geometry.setAttribute('aRing', new THREE.BufferAttribute(new Float32Array(pointCount * 4), 4));
+    const push = new THREE.BufferAttribute(new Float32Array(pointCount * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('aPush', push);
+    const lightness = Float32Array.from({ length: pointCount }, () => Math.random() ** 2.4);
+    grains = {
+      push,
+      home: geometry.getAttribute('position').array,
+      speed: new Float32Array(pointCount * 2),
+      lightness,
+      heading: Float32Array.from({ length: pointCount }, () => (Math.random() + Math.random() - 1) * 0.9),
+      stiffness: lightness.map((light) => mix(...STIR_RETURN, light)),
+      moving: false
+    };
     const streamColors = starColors.map((color) => new THREE.Color(color));
     const halfStage = stageWidth / unit / 2;
 
@@ -401,6 +426,88 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
     if (passes(FORM[0])) onForm?.();
   };
 
+  // Read on each frame, not on each event: the digits also move under a still
+  // pointer while the page scrolls.
+  const pointer = { x: 0, y: 0, here: false };
+  const hand = { x: 0, y: 0, here: false };
+  const listening = new AbortController();
+  if (!reducedMotion) {
+    const follow = ({ clientX, clientY }) => {
+      pointer.x = clientX;
+      pointer.y = clientY;
+      pointer.here = true;
+    };
+    const leave = () => { pointer.here = false; };
+    const options = { passive: true, signal: listening.signal };
+    section.addEventListener('pointermove', follow, options);
+    section.addEventListener('pointerleave', leave, options);
+    section.addEventListener('pointercancel', leave, options);
+  }
+
+  const stirDust = (delta) => {
+    let [stepX, stepY] = [0, 0];
+    if (pointer.here) {
+      const rect = canvas.getBoundingClientRect();
+      const zoom = unit * rect.width / width;
+      const x = (pointer.x - rect.left - rect.width / 2) / zoom;
+      const y = (rect.top + rect.height / 2 - pointer.y) / zoom;
+      // Back after an absence: the gesture starts here, not where the last one ended.
+      if (!hand.here) Object.assign(hand, { x, y });
+      const follow = 1 - Math.exp(-delta * 22);
+      stepX = (x - hand.x) * follow;
+      stepY = (y - hand.y) * follow;
+    }
+    hand.here = pointer.here;
+    const step = Math.hypot(stepX, stepY);
+    const stirring = step > 0.0005;
+    if (!grains || (!stirring && !grains.moving)) return;
+
+    const { push, home, speed, lightness, heading, stiffness } = grains;
+    const offset = push.array;
+    const carry = Math.min(1 / delta, STIR_SPEED / (step || 1));
+    const grip = 1 - Math.exp(-delta * STIR_GRIP);
+    let restless = false;
+    for (let index = 0; index < pointCount; index += 1) {
+      const a = index * 2;
+      const b = a + 1;
+      if (stirring) {
+        // Distance to the path of the pointer since the last frame, not to its last
+        // position: a quick gesture would jump over the grains.
+        const gapX = home[index * 3] + offset[a] - hand.x;
+        const gapY = home[index * 3 + 1] + offset[b] - hand.y;
+        const along = clamp01((gapX * stepX + gapY * stepY) / (step * step));
+        const asideX = gapX - stepX * along;
+        const asideY = gapY - stepY * along;
+        const distance = Math.hypot(asideX, asideY);
+        if (distance < STIR_RADIUS) {
+          const near = (1 - (distance / STIR_RADIUS) ** 2) ** 2;
+          // Mostly along the gesture, and a little out of its way.
+          const spread = 0.45 * step / (distance + 0.12);
+          const windX = (stepX + asideX * spread) * carry;
+          const windY = (stepY + asideY * spread) * carry;
+          const hold = near * grip * lightness[index];
+          const turn = heading[index];
+          speed[a] += (windX - windY * turn - speed[a]) * hold;
+          speed[b] += (windY + windX * turn - speed[b]) * hold;
+        }
+      }
+      const damping = Math.exp(-1.7 * Math.sqrt(stiffness[index]) * delta);
+      speed[a] = (speed[a] - offset[a] * stiffness[index] * delta) * damping;
+      speed[b] = (speed[b] - offset[b] * stiffness[index] * delta) * damping;
+      offset[a] += speed[a] * delta;
+      offset[b] += speed[b] * delta;
+      restless ||= Math.abs(offset[a]) + Math.abs(offset[b]) + Math.abs(speed[a]) + Math.abs(speed[b]) > 0.002;
+    }
+    if (!restless) {
+      offset.fill(0);
+      speed.fill(0);
+    }
+    grains.moving = restless;
+    hand.x += stepX;
+    hand.y += stepY;
+    push.needsUpdate = true;
+  };
+
   const render = () => {
     if (!running || disposed) return;
     rafId = window.requestAnimationFrame(render);
@@ -411,6 +518,7 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
     if (!reducedMotion) {
       elapsed += delta;
       uniforms.uOrbit.value += delta * 0.022;
+      if (delta && width) stirDust(delta);
     }
     uniforms.uProgress.value = p;
     uniforms.uTime.value = elapsed;
@@ -511,6 +619,7 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
       disposed = true;
       window.cancelAnimationFrame(rafId);
       stop();
+      listening.abort();
       if (!resizeObserver) window.removeEventListener('resize', resize);
       observer?.disconnect();
       resizeObserver?.disconnect();
