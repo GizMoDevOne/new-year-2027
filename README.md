@@ -252,6 +252,12 @@ Please ⭐️ this repository if this project helped you!
 
 ## License
 
+This project is licensed under the terms of the **MIT** license.
+You can check out the full license [here](https://github.com/GizMoDevOne/new-year-2027/blob/main/LICENSE)
+<a href="https://github.com/GizMoDevOne/new-year-2027/blob/main/LICENSE" target="_blank">
+    <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg" />
+</a>
+
 The libraries and typefaces included in this repository keep their own licenses:
 
 - Three.js: [MIT](https://github.com/mrdoob/three.js/blob/r170/LICENSE)
