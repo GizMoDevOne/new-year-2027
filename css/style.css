@@ -882,20 +882,24 @@ main { position: relative; z-index: 2; }
   .wish-point, .wish-point::before, .wish-point__star { transition: none; }
 }
 
-/* ACT IV — the year is assembled from four real particle streams. */
+/* ACT IV: the year is assembled from the dust of the armillary rings. */
 .year-number-wrap {
-  width: min(100%, 1000px);
-  height: clamp(230px, 30vw, 390px);
-  margin: 10px auto 10px;
+  width: 100%;
+  aspect-ratio: 2.45;
+  max-height: 44svh;
+  margin: clamp(8px, 2svh, 20px) auto;
   isolation: isolate;
 }
+/* Wider than the digits: the dust crosses the whole screen before settling. */
 .year__canvas {
   position: absolute;
   z-index: 1;
-  inset: 0;
+  top: 50%;
+  left: 50%;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100svh;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 .year-number-wrap.is-webgl .year-number {
@@ -906,11 +910,48 @@ main { position: relative; z-index: 2; }
 .year-number-wrap.is-webgl .year-side-note { z-index: 3; }
 .year-number-wrap.is-static .year-number { color: var(--wish-accent, var(--paper)); }
 .year-side-note { z-index: 3; }
+.year-side-note--left { left: calc(50% - 50vw + var(--page-pad)); }
+.year-side-note--right { right: calc(50% - 50vw + var(--page-pad)); }
+.year__message { text-wrap: balance; }
 .year__content { z-index: 1; }
 .year__constellation { opacity: .8; }
 
+/* The scene stays on screen for 140svh of ordinary scrolling, the time it takes
+   to write the year. js/year-reveal.js sets the class and relies on the ratio. */
+@supports (overflow: clip) {
+  .year.is-held { display: block; height: 240svh; padding-top: 0; padding-bottom: 0; overflow: clip; }
+  .year.is-held .year__content {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100svh;
+    padding: 88px 0 32px;
+  }
+  .year.is-held .section-overline { margin: clamp(12px, 3svh, 30px) 0 0; }
+  .year.is-held .year__message { margin-top: clamp(6px, 1.6svh, 18px); }
+  .year.is-held .year__constellation { margin-top: clamp(8px, 2.6svh, 28px); }
+  @media (max-height: 720px) {
+    .year.is-held .year__content { padding-bottom: 20px; }
+    .year.is-held .year-number-wrap { max-height: 40svh; }
+    .year.is-held .section-overline { margin-top: 10px; }
+    .year.is-held .year__message { font-size: clamp(18px, 3.8svh, 26px); }
+    .year.is-held .year__constellation { margin-top: 6px; margin-bottom: 4px; }
+  }
+  @media (max-height: 520px) {
+    .year.is-held .year__content { padding: 84px 0 10px; }
+    .year.is-held .section-overline, .year.is-held .year__constellation { display: none; }
+  }
+}
+/* The closing words are written once the year is, never before. */
+.is-held .year__message { transition: clip-path 1.5s cubic-bezier(.45,.05,.3,1); clip-path: inset(-15% 0); }
+.is-held .year-number-wrap:not(.is-born) ~ .year__message { clip-path: inset(-15% 100% -15% 0); transition-duration: .5s; }
+
 @media (max-width: 760px) {
-  .year-number-wrap { width: calc(100% + 16px); height: clamp(190px, 58vw, 280px); margin-left: -8px; margin-right: -8px; }
+  .year-number-wrap { width: calc(100% + 16px); margin-left: -8px; margin-right: -8px; }
+  .year__message { max-width: 11em; }
   .year__canvas { opacity: .96; }
   .year-side-note { display: none; }
   .year .section-overline { margin-top: 40px; }

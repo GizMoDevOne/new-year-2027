@@ -542,8 +542,7 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal) {
       const yearSection = $('#annee');
       if (yearSection) {
         const rect = yearSection.getBoundingClientRect();
-        const travel = window.innerHeight + rect.height;
-        yearReveal.setProgress(travel > 0 ? (window.innerHeight - rect.top) / travel : 0);
+        yearReveal.setProgress((window.innerHeight - rect.top) / rect.height);
       }
     };
     window.addEventListener('scroll', updateProgress, { passive: true });
@@ -675,15 +674,12 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal) {
 
   // Act IV: four selected stars leave their armillary bearings, converge at
   // the centre, then assemble the year from a sampled Instrument Serif glyph.
+  // Ends with the hold, so the year is complete before the section moves away.
   ScrollTrigger.create({
     trigger: '#annee',
     start: 'top bottom',
-    end: 'bottom top',
-    scrub: 0.65,
-    onUpdate(self) { yearReveal.setProgress(self.progress); },
-    onEnter() { audio.reveal(); },
-    onEnterBack() { audio.reveal(); },
-    onLeaveBack() { yearReveal.setProgress(0); }
+    end: 'bottom bottom',
+    onUpdate(self) { yearReveal.setProgress(self.progress); }
   });
   gsap.fromTo('.year__constellation span', { scale: 0 }, { scale: 1, duration: 0.45, stagger: 0.12, ease: 'back.out(3)', scrollTrigger: { trigger: '#annee', start: 'top 45%', once: true } });
 
@@ -719,8 +715,8 @@ function main() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cosmos = createCosmos();
   const astrolabe = createAstrolabe();
-  const yearReveal = createYearReveal();
   const audio = createAudio();
+  const yearReveal = createYearReveal({ onConverge: audio.converge, onForm: audio.reveal });
   setupPersonalization();
   setupAnchors(reducedMotion);
   setupAudio(audio);

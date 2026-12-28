@@ -35,7 +35,7 @@ Pour modifier les quatre souhaits (titre, texte, couleur, phrase finale et azimu
 1. **Le bureau céleste** — enveloppe en papier CSS 3D, sceau de cire, inclinaison subtile au pointeur et séquence d'expédition.
 2. **La carte du voyage** — atlas SVG, trois constellations, route mesurée, courrier qui suit le tracé et journal de progression.
 3. **La fabrique à souhaits** — astrolabe Three.js en métal patiné. Les quatre boutons HTML sélectionnent l'intention et pilotent l'aiguille, l'accent coloré et la suite du récit.
-4. **La naissance de 2027** — quatre flux de particules convergent puis composent les chiffres à partir du masque typographique Instrument Serif.
+4. **La naissance de 2027** : la poussière des anneaux suit quatre étoiles jusqu'au centre, puis compose les chiffres à partir du masque typographique Instrument Serif. La scène reste à l'écran le temps de cette formation, qui suit le défilement.
 5. **La dernière lettre** — enveloppe et cire animées, puis lettre personnalisée avec signature et partage.
 
 ## Architecture

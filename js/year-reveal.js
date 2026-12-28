@@ -15,15 +15,89 @@ const smoothstep = (edge0, edge1, value) => {
 };
 const mix = (a, b, t) => a + (b - a) * t;
 
+// Key moments along the scene progress. The held section is 240svh tall (see
+// .year.is-held in style.css): it fills the screen from 100 / 240 = 0.417 on.
+const CONVERGE = [0.38, 0.6];
+const FORM = [0.58, 0.9];
+const BORN = 0.86;
+const SWIRL = 1.7;
+const CAMERA_Z = 12;
+
+const glsl = (value) => value.toFixed(4);
+
+// Dust leaves the rings, spirals into the centre behind the four stars, then
+// bursts towards the viewer and settles on the digits, from left to right.
+const vertexShader = `
+  attribute vec4 aRing; // x, y: radii, z: rotation, w: position along the ring
+  attribute vec3 aScatter;
+  attribute vec3 aNucleus;
+  attribute vec3 aBurst;
+  attribute vec3 aSeed; // x: departure delay, y: landing order, z: phase
+  attribute vec3 aStream;
+  attribute vec3 aGrain; // x: size in CSS pixels, y: brightness, z: accent share
+  uniform float uProgress;
+  uniform float uTime;
+  uniform float uOrbit;
+  uniform float uStillness;
+  uniform float uPixelRatio;
+  uniform vec3 uGold;
+  uniform vec3 uAccent;
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  mat2 turn(float angle) {
+    return mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
+  }
+
+  void main() {
+    float gather = smoothstep(0.0, 1.0,
+      (uProgress - ${glsl(CONVERGE[0])} - aSeed.x * 0.09) / ${glsl(CONVERGE[1] - CONVERGE[0] - 0.09)});
+    float landing = clamp(
+      (uProgress - ${glsl(FORM[0])} - aSeed.y * 0.16) / ${glsl(FORM[1] - FORM[0] - 0.16)}, 0.0, 1.0);
+    float form = 1.0 - pow(1.0 - landing, 3.0);
+
+    vec3 origin = vec3(aRing.xy * vec2(cos(aRing.w + uOrbit), sin(aRing.w + uOrbit)), 0.0);
+    origin.xy = turn(aRing.z) * origin.xy;
+    origin = mix(origin + aScatter, aNucleus, gather);
+    origin.xy = turn(gather * ${glsl(SWIRL)}) * origin.xy;
+
+    vec3 place = mix(mix(origin, aBurst, form), mix(aBurst, position, form), form);
+    float drift = mix(0.035, 0.007, form) * uStillness;
+    place.x += sin(uTime * 0.55 + aSeed.z) * drift;
+    place.y += cos(uTime * 0.48 + aSeed.z * 1.7) * drift;
+
+    vec4 view = modelViewMatrix * vec4(place, 1.0);
+    gl_Position = projectionMatrix * view;
+    gl_PointSize = aGrain.x * uPixelRatio * (${glsl(CAMERA_Z)} / -view.z);
+
+    float twinkle = 1.0 + sin(uTime * 1.3 + aSeed.z * 3.0) * 0.14 * uStillness;
+    vColor = mix(aStream, mix(uGold, uAccent, aGrain.z), form) * aGrain.y * twinkle;
+    vAlpha = mix(mix(0.42, 0.12, gather), 0.96, form) * smoothstep(0.02, 0.2, uProgress);
+  }
+`;
+
+const fragmentShader = `
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  void main() {
+    float disc = 1.0 - smoothstep(0.34, 0.5, length(gl_PointCoord - 0.5));
+    if (disc <= 0.0) discard;
+    gl_FragColor = vec4(vColor, vAlpha * disc);
+    #include <colorspace_fragment>
+  }
+`;
+
 /**
- * Act IV — four selected stars leave their armillary orbits, meet at one point,
- * then write the year 2027 in a field of individually animated particles.
+ * Act IV: the dust of the armillary rings follows four stars to one point, then
+ * writes the year 2027 grain by grain. The section is held on screen meanwhile.
  * The HTML heading remains the accessible fallback if WebGL is unavailable.
  */
-export function createYearReveal() {
+export function createYearReveal({ onConverge, onForm } = {}) {
   const host = document.querySelector('#year-stage');
   const canvas = document.querySelector('#year-canvas');
   if (!host || !canvas) return NOOP;
+  const section = host.closest('.year');
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let isSmall = window.matchMedia('(max-width: 760px)').matches;
@@ -44,50 +118,40 @@ export function createYearReveal() {
 
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-5, 5, 2.5, -2.5, 0.1, 40);
-  camera.position.set(0, 0, 12);
-  camera.lookAt(0, 0, 0);
+  const camera = new THREE.PerspectiveCamera(25, 1, 0.1, 40);
+  camera.position.z = CAMERA_Z;
 
-  scene.add(new THREE.AmbientLight('#a9a08c', 0.6));
-  const warmKey = new THREE.PointLight('#dfc798', 1.35, 18);
-  warmKey.position.set(-2.2, 2.4, 4.5);
-  scene.add(warmKey);
-  const coolFill = new THREE.PointLight('#8ea7b5', 0.75, 16);
-  coolFill.position.set(3.8, -1.6, 3);
-  scene.add(coolFill);
-
+  // Drawn on a unit scale, then sized to the viewport in resize().
+  const ringSpecs = [
+    { rx: 1, ry: 0.27, rotation: -0.16, opacity: 0.34, tilt: 0.9 },
+    { rx: 0.84, ry: 0.31, rotation: 0.22, opacity: 0.26, tilt: -1.1 },
+    { rx: 1.1, ry: 0.19, rotation: -0.3, opacity: 0.2, tilt: 1.3 }
+  ];
+  const pointOnRing = ({ rx, ry, rotation }, angle) => {
+    const x = Math.cos(angle) * rx;
+    const y = Math.sin(angle) * ry;
+    return [
+      x * Math.cos(rotation) - y * Math.sin(rotation),
+      x * Math.sin(rotation) + y * Math.cos(rotation)
+    ];
+  };
   const orbitGroup = new THREE.Group();
   scene.add(orbitGroup);
-  const orbitMaterials = [];
-  [
-    { rx: 4.35, ry: 1.56, rotation: -0.16, opacity: 0.2 },
-    { rx: 3.65, ry: 1.93, rotation: 0.34, opacity: 0.15 },
-    { rx: 4.8, ry: 1.1, rotation: -0.48, opacity: 0.12 }
-  ].forEach((spec, index) => {
-    const vertices = [];
-    for (let point = 0; point <= 180; point += 1) {
-      const angle = (point / 180) * Math.PI * 2;
-      const x = Math.cos(angle) * spec.rx;
-      const y = Math.sin(angle) * spec.ry;
-      vertices.push(new THREE.Vector3(
-        x * Math.cos(spec.rotation) - y * Math.sin(spec.rotation),
-        x * Math.sin(spec.rotation) + y * Math.cos(spec.rotation),
-        -0.35 - index * 0.08
-      ));
-    }
-    const geometry = new THREE.BufferGeometry().setFromPoints(vertices);
+  const rings = ringSpecs.map((spec, index) => {
+    const vertices = Array.from({ length: 180 }, (_, point) => (
+      new THREE.Vector3(...pointOnRing(spec, (point / 180) * Math.PI * 2), 0)
+    ));
     const material = new THREE.LineBasicMaterial({
       color: index === 1 ? '#8ea7b5' : '#b99a65',
       transparent: true,
       opacity: spec.opacity,
       depthWrite: false
     });
-    orbitMaterials.push(material);
-    orbitGroup.add(new THREE.LineLoop(geometry, material));
+    const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(vertices), material);
+    orbitGroup.add(line);
+    return { ...spec, line, material };
   });
 
   const sourceStars = [];
@@ -106,189 +170,174 @@ export function createYearReveal() {
     sourceStars.push({ group, star, ring, material, ringMaterial, index });
   });
 
-  const centreFlare = new THREE.Group();
-  const flareCoreMaterial = new THREE.MeshBasicMaterial({ color: '#f5e8c9', transparent: true, opacity: 0 });
-  const flareCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 1), flareCoreMaterial);
-  centreFlare.add(flareCore);
-  const flareRingMaterial = new THREE.MeshBasicMaterial({ color: '#dfc798', transparent: true, opacity: 0, side: THREE.DoubleSide });
-  const flareRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.006, 5, 80), flareRingMaterial);
-  centreFlare.add(flareRing);
-  scene.add(centreFlare);
+  // The meeting sends out a hairline wavefront in the plane of the orbits.
+  const waveMaterial = new THREE.LineBasicMaterial({ color: '#dfc798', transparent: true, opacity: 0, depthWrite: false });
+  const wave = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(
+      Array.from({ length: 160 }, (_, point) => {
+        const angle = (point / 160) * Math.PI * 2;
+        return new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0);
+      })
+    ),
+    waveMaterial
+  );
+  scene.add(wave);
 
-  let width = 1;
-  let height = 1;
-  let viewWidth = 10;
-  let viewHeight = 5;
-  let targetAccent = new THREE.Color('#dfc798');
-  const currentAccent = targetAccent.clone();
+  let width = 0;
+  let height = 0;
+  let stageWidth = 0;
+  let stageHeight = 0;
+  let unit = 1; // CSS pixels per world unit
+  let ringRadius = 1;
+  const accent = new THREE.Color('#dfc798');
   const brassTint = new THREE.Color('#b99a65');
-  const coolTint = new THREE.Color('#8ea7b5');
   let targetProgress = reducedMotion ? 1 : 0;
-  let easedProgress = reducedMotion ? 1 : 0;
+  let easedProgress = targetProgress;
+  let born = false;
+  let elapsed = 0;
   let rafId = 0;
   let visible = true;
   let disposed = false;
   let points = null;
-  let pointGeometry = null;
-  let pointMaterial = null;
-  let startPositions = new Float32Array(0);
-  let targetPositions = new Float32Array(0);
-  let nucleusPositions = new Float32Array(0);
-  let driftValues = new Float32Array(0);
-  let colourValues = new Float32Array(0);
   let pointCount = 0;
   const clock = new THREE.Clock();
+  const uniforms = {
+    uProgress: { value: easedProgress },
+    uTime: { value: 0 },
+    uOrbit: { value: 0 },
+    uStillness: { value: reducedMotion ? 0 : 1 },
+    uPixelRatio: { value: 1 },
+    uGold: { value: new THREE.Color('#efe2c4') },
+    uAccent: { value: accent }
+  };
+  const pointMaterial = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader,
+    fragmentShader,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
 
-  const sourceCoordinates = () => [
-    [0, viewHeight * 0.40],
-    [viewWidth * 0.42, 0],
-    [0, -viewHeight * 0.40],
-    [-viewWidth * 0.42, 0]
-  ];
+  // Same bearings as the four wishes on the astrolabe: 000°, 090°, 180°, 270°.
+  const starBearings = [Math.PI / 2, 0, -Math.PI / 2, Math.PI];
 
+  // Stratified sampling: one jittered grain per cell keeps the stipple even,
+  // like an engraving, where plain random picks would clump. Each target has
+  // world coordinates and tells whether it sits on the outline of a digit.
   const makeLetterTargets = () => {
     const mask = document.createElement('canvas');
     const ctx = mask.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return [];
+    if (!ctx) return { targets: [] };
 
-    mask.width = Math.max(320, Math.round(width));
-    mask.height = Math.max(180, Math.round(height));
-    const fontSize = Math.min(mask.height * (isSmall ? 0.79 : 0.86), mask.width * 0.31);
-    ctx.clearRect(0, 0, mask.width, mask.height);
+    mask.width = Math.round(stageWidth);
+    mask.height = Math.round(stageHeight);
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `400 ${fontSize}px "Instrument Serif", Georgia, serif`;
-    ctx.fillText('2027', mask.width / 2, mask.height * 0.52);
+    const setFont = (size) => { ctx.font = `400 ${size}px "Instrument Serif", Georgia, serif`; };
+    setFont(100);
+    const probe = ctx.measureText('2027');
+    const fontSize = 100 * Math.min(
+      (mask.width * 0.97) / probe.width,
+      (mask.height * 0.94) / (probe.actualBoundingBoxAscent + probe.actualBoundingBoxDescent)
+    );
+    setFont(fontSize);
+    const box = ctx.measureText('2027');
+    const baseline = (mask.height + box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2;
+    ctx.fillText('2027', mask.width / 2, baseline);
 
     const pixels = ctx.getImageData(0, 0, mask.width, mask.height).data;
-    const sampleStep = 4;
-    const candidates = [];
-    for (let y = 0; y < mask.height; y += sampleStep) {
-      for (let x = 0; x < mask.width; x += sampleStep) {
-        const alpha = pixels[(y * mask.width + x) * 4 + 3];
-        if (alpha > 100) {
-          const wx = (x / mask.width - 0.5) * viewWidth * 0.84;
-          const wy = (0.52 - y / mask.height) * viewHeight * 0.84;
-          candidates.push([wx, wy, (Math.random() - 0.5) * 0.08]);
+    const inside = (x, y) => (
+      x >= 0 && y >= 0 && x < mask.width && y < mask.height
+      && pixels[(Math.floor(y) * mask.width + Math.floor(x)) * 4 + 3] > 110
+    );
+    let area = 0;
+    for (let index = 3; index < pixels.length; index += 4) if (pixels[index] > 110) area += 1;
+    if (!area) return { targets: [] };
+
+    const cell = Math.max(1.9, Math.sqrt(area / (isSmall ? 3600 : 9500)));
+    const reach = cell * 0.9;
+    const targets = [];
+    for (let y = 0; y < mask.height; y += cell) {
+      for (let x = 0; x < mask.width; x += cell) {
+        const px = x + (0.5 + (Math.random() - 0.5) * 0.7) * cell;
+        const py = y + (0.5 + (Math.random() - 0.5) * 0.7) * cell;
+        if (inside(px, py)) {
+          const edge = !inside(px - reach, py) || !inside(px + reach, py)
+            || !inside(px, py - reach) || !inside(px, py + reach);
+          targets.push({ x: (px - mask.width / 2) / unit, y: (mask.height / 2 - py) / unit, edge });
         }
       }
     }
-
-    const limit = isSmall ? 2600 : 5200;
-    if (candidates.length > limit) {
-      const stride = candidates.length / limit;
-      return Array.from({ length: limit }, (_, index) => candidates[Math.floor(index * stride)]);
-    }
-    return candidates;
+    return { targets, cell };
   };
 
   const rebuildParticles = () => {
-    const targets = makeLetterTargets();
-    if (!targets.length) return;
-
+    const { targets, cell } = makeLetterTargets();
     pointCount = targets.length;
-    startPositions = new Float32Array(pointCount * 3);
-    targetPositions = new Float32Array(pointCount * 3);
-    nucleusPositions = new Float32Array(pointCount * 3);
-    driftValues = new Float32Array(pointCount);
-    colourValues = new Float32Array(pointCount * 3);
-    const origins = sourceCoordinates();
-    const gold = new THREE.Color('#e3d1a8');
-    const accentTint = currentAccent.clone();
+    if (!pointCount) return;
 
-    for (let index = 0; index < pointCount; index += 1) {
-      const i3 = index * 3;
-      const sourceIndex = index % 4;
-      const [sx, sy] = origins[sourceIndex];
+    const geometry = new THREE.BufferGeometry();
+    ['position', 'aScatter', 'aNucleus', 'aBurst', 'aSeed', 'aStream', 'aGrain'].forEach((name) => {
+      geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(pointCount * 3), 3));
+    });
+    geometry.setAttribute('aRing', new THREE.BufferAttribute(new Float32Array(pointCount * 4), 4));
+    const streamColors = starColors.map((color) => new THREE.Color(color));
+    const halfStage = stageWidth / unit / 2;
+
+    targets.forEach(({ x, y, edge }, index) => {
+      const set = (name, ...values) => geometry.getAttribute(name).set(values, index * values.length);
       const angle = Math.random() * Math.PI * 2;
-      const spread = 0.08 + Math.random() * 0.48;
-      startPositions[i3] = sx + Math.cos(angle) * spread;
-      startPositions[i3 + 1] = sy + Math.sin(angle) * spread;
-      startPositions[i3 + 2] = (Math.random() - 0.5) * 0.34;
+      const ring = ringSpecs[index % ringSpecs.length];
+      const nearestStar = [1, 0, 3, 2][Math.round(angle / (Math.PI / 2)) % 4];
+      const jitter = () => (Math.random() + Math.random() - 1) * 0.07;
+      const heading = Math.random() * Math.PI * 2;
+      const nucleusRadius = 0.34 * Math.sqrt(-2 * Math.log(1 - Math.random() * 0.98));
+      const burstRadius = 0.9 + Math.random() * 2.3;
 
-      targetPositions[i3] = targets[index][0];
-      targetPositions[i3 + 1] = targets[index][1];
-      targetPositions[i3 + 2] = targets[index][2];
-      nucleusPositions[i3] = (Math.random() - 0.5) * 0.58;
-      nucleusPositions[i3 + 1] = (Math.random() - 0.5) * 0.42;
-      nucleusPositions[i3 + 2] = (Math.random() - 0.5) * 0.16;
-      driftValues[index] = (Math.random() - 0.5) * 0.9;
-
-      const tint = gold.clone().lerp(accentTint, 0.25 + Math.random() * 0.56);
-      const brightness = 0.72 + Math.random() * 0.38;
-      colourValues[i3] = Math.min(1, tint.r * brightness);
-      colourValues[i3 + 1] = Math.min(1, tint.g * brightness);
-      colourValues[i3 + 2] = Math.min(1, tint.b * brightness);
-    }
+      set('position', x, y, (Math.random() - 0.5) * 0.16);
+      set('aRing', ring.rx * ringRadius, ring.ry * ringRadius, ring.rotation, angle);
+      set('aScatter', jitter(), jitter(), jitter());
+      set('aNucleus', Math.cos(heading) * nucleusRadius, Math.sin(heading) * nucleusRadius, (Math.random() - 0.5) * 0.4);
+      set('aBurst', mix(Math.cos(heading) * burstRadius * 1.5, x, 0.35), Math.sin(heading) * burstRadius, Math.random() * 4.2);
+      set('aSeed', Math.random(), clamp01((x / halfStage + 1) / 2 * 0.72 + Math.random() * 0.28), angle * 7);
+      set('aStream', ...streamColors[nearestStar].toArray());
+      set('aGrain',
+        cell * (edge ? 0.86 + Math.random() * 0.2 : 0.62 + Math.random() * 0.62),
+        edge ? 0.92 + Math.random() * 0.12 : 0.34 + Math.random() * 0.46,
+        0.68 + Math.random() * 0.32);
+    });
 
     if (points) {
-      scene.remove(points);
-      pointGeometry.dispose();
-      pointMaterial.dispose();
+      points.geometry.dispose();
+      points.geometry = geometry;
+      return;
     }
-    pointGeometry = new THREE.BufferGeometry();
-    pointGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pointCount * 3), 3));
-    pointGeometry.setAttribute('color', new THREE.BufferAttribute(colourValues, 3));
-    pointMaterial = new THREE.PointsMaterial({
-      size: isSmall ? 0.026 : 0.022,
-      sizeAttenuation: true,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.96,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    });
-    points = new THREE.Points(pointGeometry, pointMaterial);
+    points = new THREE.Points(geometry, pointMaterial);
     points.frustumCulled = false;
     scene.add(points);
-    updateParticlePositions(reducedMotion ? 1 : easedProgress, 0);
-  };
-
-  const updateParticlePositions = (progress, elapsed) => {
-    if (!points) return;
-    const converge = smoothstep(0.04, 0.5, progress);
-    const form = smoothstep(0.43, 0.93, progress);
-    const positionAttribute = pointGeometry.getAttribute('position');
-    const array = positionAttribute.array;
-
-    for (let index = 0; index < pointCount; index += 1) {
-      const i3 = index * 3;
-      const sx = mix(startPositions[i3], nucleusPositions[i3], converge);
-      const sy = mix(startPositions[i3 + 1], nucleusPositions[i3 + 1], converge);
-      const sz = mix(startPositions[i3 + 2], nucleusPositions[i3 + 2], converge);
-      const tx = targetPositions[i3];
-      const ty = targetPositions[i3 + 1];
-      const tz = targetPositions[i3 + 2];
-      const arcIn = Math.sin(converge * Math.PI) * driftValues[index] * 0.44;
-      const arcOut = Math.sin(form * Math.PI) * driftValues[index] * 0.22;
-      const midX = mix(sx + arcIn, tx + arcOut, form);
-      const midY = mix(sy - arcIn * 0.55, ty + arcOut * 0.6, form);
-      const stillness = reducedMotion ? 0 : (1 - form) * 0.012;
-      array[i3] = midX + Math.sin(elapsed * 0.55 + index * 0.17) * stillness;
-      array[i3 + 1] = midY + Math.cos(elapsed * 0.48 + index * 0.11) * stillness;
-      array[i3 + 2] = mix(sz, tz, form);
-    }
-    positionAttribute.needsUpdate = true;
   };
 
   const resize = () => {
-    const rect = host.getBoundingClientRect();
-    width = Math.max(1, rect.width);
-    height = Math.max(1, rect.height);
+    // clientWidth ignores the scale of the exit animation, a bounding box would not.
+    const next = [canvas.clientWidth, canvas.clientHeight, host.clientWidth, host.clientHeight];
+    if (!next.every(Boolean)) return;
+    if ([width, height, stageWidth, stageHeight].every((value, index) => value === next[index])) return;
+    [width, height, stageWidth, stageHeight] = next;
     isSmall = window.innerWidth < 760;
-    viewHeight = 5.2;
-    viewWidth = viewHeight * (width / height);
-    camera.left = -viewWidth / 2;
-    camera.right = viewWidth / 2;
-    camera.top = viewHeight / 2;
-    camera.bottom = -viewHeight / 2;
+    unit = stageHeight / 5.2;
+    ringRadius = Math.min((width / unit) * (isSmall ? 0.43 : 0.36), 6.6);
+
+    camera.aspect = width / height;
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / unit / 2 / CAMERA_Z));
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmall ? 1.15 : 1.5));
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, isSmall ? 2 : 1.5);
+    renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
+    uniforms.uPixelRatio.value = pixelRatio;
+    orbitGroup.scale.setScalar(ringRadius);
     rebuildParticles();
-    const origins = sourceCoordinates();
-    sourceStars.forEach((item, index) => item.group.position.set(origins[index][0], origins[index][1], 0.15));
   };
 
   let running = false;
@@ -300,6 +349,10 @@ export function createYearReveal() {
   const start = () => {
     if (running || disposed || !visible || document.hidden) return;
     running = true;
+    clock.getDelta();
+    // Coming back from the last letter, or in again from the top: show the
+    // state the visitor expects instead of replaying what happened off screen.
+    if (targetProgress === 1 || targetProgress < CONVERGE[0]) easedProgress = targetProgress;
     rafId = window.requestAnimationFrame(render);
   };
   const observer = 'IntersectionObserver' in window
@@ -317,49 +370,70 @@ export function createYearReveal() {
     }
   };
 
+  const advance = (delta) => {
+    if (reducedMotion) return;
+    const previous = easedProgress;
+    const step = (targetProgress - previous) * (1 - Math.exp(-delta * 4.7));
+    // Once the stars have left, a fast scroll cannot outrun the scene.
+    const limit = delta * (step > 0 && previous >= CONVERGE[0] ? 0.26 : 1.4);
+    easedProgress = clamp01(previous + Math.max(-limit, Math.min(limit, step)));
+
+    const passes = (moment) => previous < moment && easedProgress >= moment;
+    if (passes(CONVERGE[0] + 0.02)) onConverge?.();
+    if (passes(FORM[0])) onForm?.();
+  };
+
   const render = () => {
     if (!running || disposed) return;
     rafId = window.requestAnimationFrame(render);
-    if (!visible || document.hidden) return;
 
-    const elapsed = clock.getElapsedTime();
-    easedProgress += (targetProgress - easedProgress) * (reducedMotion ? 1 : 0.075);
-    const p = clamp01(easedProgress);
-    currentAccent.lerp(targetAccent, 0.055);
-    warmKey.color.copy(currentAccent);
-    coolFill.color.copy(currentAccent).lerp(coolTint, 0.45);
-
-    orbitGroup.rotation.z = reducedMotion ? 0 : elapsed * 0.025 * (1 - p * 0.8);
-    orbitGroup.scale.setScalar(1 - smoothstep(0.16, 0.76, p) * 0.3);
-    orbitMaterials.forEach((material, index) => {
-      material.opacity = [0.2, 0.15, 0.12][index] * (1 - smoothstep(0.14, 0.68, p));
-      material.color.copy(currentAccent).lerp(brassTint, 0.55);
-    });
-
-    const origins = sourceCoordinates();
-    const starFlight = smoothstep(0.08, 0.63, p);
-    sourceStars.forEach((item, index) => {
-      const [sx, sy] = origins[index];
-      item.group.position.set(mix(sx, 0, starFlight), mix(sy, 0, starFlight), 0.2);
-      const starScale = mix(1, 0.05, smoothstep(0.43, 0.72, p));
-      item.group.scale.setScalar(starScale * (reducedMotion ? 1 : 1 + Math.sin(elapsed * 2.2 + index) * 0.045));
-      const alpha = 1 - smoothstep(0.48, 0.72, p);
-      item.material.opacity = alpha;
-      item.ringMaterial.opacity = alpha * 0.58;
-      item.ring.rotation.z = reducedMotion ? 0 : elapsed * (index % 2 ? 0.18 : -0.15);
-    });
-
-    const flare = smoothstep(0.34, 0.57, p) * (1 - smoothstep(0.61, 0.78, p));
-    centreFlare.scale.setScalar(0.7 + flare * 1.35);
-    flareCoreMaterial.opacity = flare * 0.95;
-    flareRingMaterial.opacity = flare * 0.62;
-    flareRing.rotation.z = reducedMotion ? 0 : elapsed * 0.32;
-
-    updateParticlePositions(p, elapsed);
-    if (pointMaterial) {
-      pointMaterial.opacity = 0.18 + smoothstep(0.12, 0.62, p) * 0.78;
-      pointMaterial.size = (isSmall ? 0.024 : 0.022) + smoothstep(0.72, 0.96, p) * 0.012;
+    const delta = Math.min(clock.getDelta(), 0.1);
+    advance(delta);
+    const p = easedProgress;
+    if (!reducedMotion) {
+      elapsed += delta;
+      uniforms.uOrbit.value += delta * 0.022;
     }
+    const orbit = uniforms.uOrbit.value;
+    uniforms.uProgress.value = p;
+    uniforms.uTime.value = elapsed;
+    if (born !== p >= BORN) {
+      born = !born;
+      host.classList.toggle('is-born', born);
+    }
+
+    const apart = smoothstep(CONVERGE[0] - 0.04, CONVERGE[1] - 0.04, p);
+    orbitGroup.visible = apart < 1;
+    rings.forEach(({ line, material, opacity, tilt }) => {
+      line.rotation.x = apart * tilt;
+      line.rotation.y = apart * tilt * 0.6;
+      material.opacity = opacity * (1 - apart) * smoothstep(0.02, 0.24, p);
+    });
+
+    const flight = smoothstep(CONVERGE[0], CONVERGE[1] - 0.02, p);
+    const fade = 1 - smoothstep(FORM[0] - 0.03, FORM[0] + 0.03, p);
+    const turn = flight * SWIRL;
+    sourceStars.forEach((item, index) => {
+      const [x, y] = pointOnRing(ringSpecs[0], starBearings[index] + orbit);
+      const radius = ringRadius * (1 - flight);
+      item.group.visible = fade > 0;
+      item.group.position.set(
+        (x * Math.cos(turn) - y * Math.sin(turn)) * radius,
+        (x * Math.sin(turn) + y * Math.cos(turn)) * radius,
+        0.2
+      );
+      item.group.scale.setScalar(mix(1.15, 0.7, flight) * (1 + Math.sin(elapsed * 2.2 + index) * 0.045));
+      item.material.opacity = fade;
+      item.ringMaterial.opacity = fade * 0.58 * (1 - flight);
+      item.ring.rotation.z = elapsed * (index % 2 ? 0.18 : -0.15);
+    });
+
+    const spread = clamp01((p - FORM[0] + 0.01) / 0.17);
+    wave.visible = spread > 0 && spread < 1;
+    const front = 0.2 + (1 - (1 - spread) ** 2) * ringRadius * 1.25;
+    wave.scale.set(front, front * 0.36, 1);
+    waveMaterial.opacity = 0.6 * (1 - spread) ** 1.5;
+    waveMaterial.color.copy(accent).lerp(brassTint, 0.35);
 
     renderer.render(scene, camera);
   };
@@ -373,45 +447,37 @@ export function createYearReveal() {
     resize();
     if (!pointCount) {
       host.classList.add('is-static');
+      section.classList.remove('is-held');
       canvas.hidden = true;
       stop();
       return;
     }
     host.classList.add('is-webgl');
-    if (reducedMotion) {
-      targetProgress = 1;
-      easedProgress = 1;
-      updateParticlePositions(1, 0);
-    }
   });
 
   const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(resize) : null;
   resizeObserver?.observe(host);
+  resizeObserver?.observe(canvas);
   if (!resizeObserver) window.addEventListener('resize', resize, { passive: true });
   document.addEventListener('visibilitychange', onVisibilityChange);
+  // Leaves room to scroll while the year is being written. Set right away: the
+  // scroll triggers of the page are measured after this module is created.
+  if (!reducedMotion) section.classList.add('is-held');
   start();
 
   return {
     setProgress(progress) {
-      targetProgress = reducedMotion ? 1 : clamp01(progress);
+      if (!reducedMotion) targetProgress = clamp01(progress);
     },
     setAccent(color) {
-      if (!color) return;
-      try {
-        targetAccent.set(color);
-        currentAccent.copy(targetAccent);
-        if (pointCount) {
-          rebuildParticles();
-          updateParticlePositions(reducedMotion ? 1 : easedProgress, 0);
-        }
-      } catch (error) {
-        console.warn('Couleur de destination invalide pour la révélation 2027.', error);
-      }
+      accent.set(color);
     },
     reset() {
-      targetProgress = reducedMotion ? 1 : 0;
-      easedProgress = targetProgress;
-      updateParticlePositions(easedProgress, 0);
+      if (reducedMotion) return;
+      targetProgress = 0;
+      easedProgress = 0;
+      born = false;
+      host.classList.remove('is-born');
     },
     resize,
     dispose() {

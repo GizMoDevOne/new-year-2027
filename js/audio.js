@@ -133,10 +133,15 @@ export function createAudio() {
       const notes = [659.25, 523.25, 440, 783.99];
       playNote(notes[index % notes.length], 0.62, 0.045, 'triangle');
     },
+    converge() {
+      [196, 293.66, 392].forEach((frequency, index) => {
+        window.setTimeout(() => playNote(frequency, 0.95, 0.026 + index * 0.006, 'sine'), index * 260);
+      });
+    },
     reveal() {
-      playNote(392, 1.25, 0.05, 'sine');
-      window.setTimeout(() => playNote(587.33, 1.4, 0.04, 'sine'), 180);
-      window.setTimeout(() => playNote(783.99, 1.55, 0.03, 'sine'), 390);
+      playNote(392, 2.8, 0.05, 'sine');
+      window.setTimeout(() => playNote(587.33, 3, 0.04, 'sine'), 180);
+      window.setTimeout(() => playNote(783.99, 3.2, 0.03, 'sine'), 390);
     },
     finish() { playNote(659.25, 1.05, 0.04, 'sine'); },
     dispose() {
