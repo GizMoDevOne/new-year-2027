@@ -15,7 +15,7 @@ const wishData = {
 
 function safeName(value, fallback) {
   if (!value) return fallback;
-  return value.trim().replace(/[<>"'`]/g, '').slice(0, 36) || fallback;
+  return value.trim().replace(/[<>`]/g, '').replace(/'/g, '’').slice(0, 36) || fallback;
 }
 
 function showToast(message) {
@@ -34,8 +34,23 @@ function setupPersonalization() {
   const displayRecipient = recipient.toLocaleUpperCase('fr-FR');
   $('#recipient-preview').textContent = displayRecipient;
   $('#arrival-recipient').textContent = displayRecipient;
+  $('#arrival-destination').textContent = displayRecipient;
   $('#recipient-name').textContent = displayRecipient;
   $('#sender-name').textContent = sender;
+}
+
+// Smooth scrolling is asked for here, never through CSS: with a global
+// scroll-behavior, ScrollTrigger measures every trigger from the wrong origin
+// each time it refreshes (window resize, fonts ready, restart).
+function setupAnchors(reducedMotion) {
+  $$('a[href^="#"]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      const target = $(link.hash);
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
+    });
+  });
 }
 
 function setupAudio(audio) {
@@ -58,6 +73,10 @@ function setupAudio(audio) {
   });
 }
 
+function floatEnvelope() {
+  gsap.to('.envelope-wrap', { y: -7, duration: 4.6, repeat: -1, yoyo: true, ease: 'sine.inOut', overwrite: true });
+}
+
 function setupEnvelope(audio, cosmos, reducedMotion) {
   const button = $('#launch-button');
   const wrap = $('#envelope-wrap');
@@ -67,6 +86,8 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
   const iris = $('#dispatch-iris');
   const status = $('.dispatch-status');
   let launched = false;
+  let landed = false;
+  let deskVisible = true;
   let dispatchTimeline = null;
 
   // A very small optical tilt makes the paper feel like an object on the desk,
@@ -89,6 +110,55 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
     stage.addEventListener('pointermove', moveEnvelope, { passive: true });
     stage.addEventListener('pointerleave', resetTilt, { passive: true });
   }
+
+  const resetDesk = () => {
+    launched = false;
+    landed = false;
+    if (dispatchTimeline) {
+      dispatchTimeline.kill();
+      dispatchTimeline = null;
+    }
+    button.disabled = false;
+    button.removeAttribute('aria-disabled');
+    button.querySelector('span:last-child').textContent = 'Retirer mon courrier';
+    stage.classList.remove('is-dispatching');
+    document.body.classList.remove('is-in-flight');
+    wrap.classList.remove('is-open');
+    resetTilt();
+    if (window.gsap) {
+      gsap.killTweensOf(wrap);
+      gsap.set([
+        '.envelope-wrap', '.envelope-assembly', '.envelope__flap', '.letter-card', '.letter-card__star', '.wax-seal',
+        '.wax-seal__fragment', '.dispatch-spark', '.art-light-pool', '.envelope-shadow', '.envelope-light-reflection',
+        '.hero__copy > *', '.art-caption', '.art-coordinate', '.registration', '.orbit', '.orbit-dot', '.art-celestial-grid',
+        '.hero__scroll-hint', '.hero .chapter-index'
+      ], { clearProps: 'all' });
+      gsap.set(iris, { clearProps: 'all', autoAlpha: 0 });
+      if (!reducedMotion) floatEnvelope();
+    }
+  };
+
+  // Once the desk is out of sight, seal the letter again: a visitor who scrolls
+  // back up must find a letter to open, not an empty stage.
+  const tidyDesk = () => {
+    if (landed && !deskVisible) resetDesk();
+  };
+  new IntersectionObserver((entries) => {
+    deskVisible = entries.at(-1).isIntersecting;
+    tidyDesk();
+  }, { rootMargin: '-2px 0px' }).observe($('#accueil'));
+
+  const land = () => {
+    if (status) status.innerHTML = '<i></i> POSITION : ORBITE 02';
+    voyage.focus({ preventScroll: true });
+    // Only ever carry the visitor forward: someone who scrolled on during the
+    // flight must not be pulled back.
+    if (voyage.getBoundingClientRect().top > 0) {
+      voyage.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
+    }
+    landed = true;
+    tidyDesk();
+  };
 
   button.addEventListener('click', () => {
     if (launched) return;
@@ -116,7 +186,8 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
       const tl = dispatchTimeline;
 
       // 1 — tactile preparation: lift the envelope, break the wax, open the flap.
-      tl.to(wrap, { rotate: -1.5, scale: 1.035, y: -8, duration: 0.52, ease: 'power2.out' })
+      // autoAlpha: an early click can interrupt the intro before the envelope is visible.
+      tl.to(wrap, { autoAlpha: 1, rotate: -1.5, scale: 1.035, y: -8, duration: 0.52, ease: 'power2.out' })
         .to('.wax-seal', { scale: 1.12, rotate: -2, duration: 0.17, ease: 'power2.in' }, '-=0.08')
         .to('.wax-seal', { scale: 0.72, opacity: 0, rotate: 18, duration: 0.23, ease: 'back.in(1.7)' })
         .to('.wax-seal__fragment--one', { x: 17, y: -17, rotation: 54, autoAlpha: 1, duration: 0.42, ease: 'power2.out' }, '<')
@@ -151,58 +222,25 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
         .to('#cosmos', { opacity: 1, duration: 0.85, ease: 'sine.out' }, 'handoff+=0.22')
         .to('.envelope-assembly', { y: -44, z: 80, scale: 1.28, rotateZ: -5, autoAlpha: 0, duration: 1.18, ease: 'power2.in' }, 'handoff+=0.16')
         .to('.envelope-shadow, .envelope-light-reflection', { opacity: 0, scale: 0.72, duration: 0.9, ease: 'power2.in' }, 'handoff+=0.1')
-        .to('.hero__copy', { y: -24, autoAlpha: 0, duration: 0.78, ease: 'power2.in' }, 'handoff+=0.15')
+        // The children, not .hero__copy itself: that one belongs to the scroll scrub.
+        .to('.hero__copy > *', { y: -24, autoAlpha: 0, duration: 0.78, ease: 'power2.in' }, 'handoff+=0.15')
         .to('.art-caption, .art-coordinate, .registration, .orbit, .orbit-dot, .art-celestial-grid', { autoAlpha: 0, duration: 0.52, stagger: 0.025, ease: 'power1.in' }, 'handoff+=0.24')
         .to('.hero__scroll-hint, .hero .chapter-index', { autoAlpha: 0, duration: 0.4 }, 'handoff+=0.2')
         .to(iris, { autoAlpha: 0, duration: 0.42, ease: 'sine.out' }, 'handoff+=1.02')
-        .add(() => {
-          if (status) status.innerHTML = '<i></i> POSITION : ORBITE 02';
-          voyage.focus({ preventScroll: true });
-          voyage.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 'handoff+=1.82');
+        .add(land, 'handoff+=1.82');
     } else {
       wrap.classList.add('is-open');
       cosmos.setDispatch(1);
       cosmos.setVoyage(0);
-      if (status) status.innerHTML = '<i></i> POSITION : ORBITE 02';
-      const destination = $('#voyage');
-      window.setTimeout(() => {
-        destination.focus({ preventScroll: true });
-        destination.scrollIntoView({ behavior: 'auto', block: 'start' });
-      }, 420);
+      window.setTimeout(land, 420);
     }
   });
 
   return () => {
-    launched = false;
-    if (dispatchTimeline) {
-      dispatchTimeline.kill();
-      dispatchTimeline = null;
-    }
-    button.disabled = false;
-    button.removeAttribute('aria-disabled');
-    button.querySelector('span:last-child').textContent = 'Retirer mon courrier';
-    stage.classList.remove('is-dispatching');
-    document.body.classList.remove('is-in-flight');
-    wrap.classList.remove('is-open');
+    resetDesk();
     if (status) status.innerHTML = '<i></i> SERVICE EN ORBITE';
-    resetTilt();
     cosmos.resetDispatch();
-    if (window.gsap) {
-      gsap.killTweensOf([
-        wrap, iris, '.envelope-assembly', '.envelope__flap', '.letter-card', '.letter-card__star',
-        '.wax-seal', '.wax-seal__fragment', '.dispatch-spark', '.art-light-pool', '.envelope-shadow',
-        '.envelope-light-reflection', '.hero__copy', '.art-caption', '.art-coordinate', '.registration',
-        '.orbit', '.orbit-dot', '.art-celestial-grid', '.hero__scroll-hint', '.hero .chapter-index'
-      ]);
-      gsap.set([
-        '.envelope-wrap', '.envelope-assembly', '.envelope__flap', '.letter-card', '.letter-card__star', '.wax-seal',
-        '.wax-seal__fragment', '.dispatch-spark', '.art-light-pool', '.envelope-shadow', '.envelope-light-reflection',
-        '.hero__copy', '.art-caption', '.art-coordinate', '.registration', '.orbit', '.orbit-dot', '.art-celestial-grid',
-        '.hero__scroll-hint', '.hero .chapter-index', '#cosmos'
-      ], { clearProps: 'all' });
-      gsap.set(iris, { clearProps: 'all', autoAlpha: 0 });
-    }
+    if (window.gsap) gsap.set('#cosmos', { clearProps: 'all' });
   };
 }
 
@@ -238,10 +276,13 @@ function setupWishes(audio, astrolabe, yearReveal) {
 function setupShare() {
   const button = $('#share-button');
   button.addEventListener('click', async () => {
+    // Without the hash, or the recipient would land on the last letter.
+    const url = new URL(window.location.href);
+    url.hash = '';
     const shareData = {
       title: 'Poste Céleste — Une lettre pour 2027',
       text: 'Je t’envoie une petite lettre venue de loin pour te souhaiter une belle année 2027.',
-      url: window.location.href
+      url: url.href
     };
     try {
       if (navigator.share) {
@@ -261,7 +302,9 @@ function setupShare() {
 function setupFinalLetter(audio, reducedMotion) {
   const button = $('#final-open-button');
   const envelope = $('#arrival-envelope');
-  const envelopeStage = $('.arrival-envelope-stage');
+  const arrival = $('#finale-arrival');
+  const arrivalCopy = $('.finale__arrival-copy');
+  const caption = $('.arrival-envelope-stage__caption');
   const openRow = $('.finale__open-row');
   const flap = $('#arrival-flap');
   const seal = $('#arrival-seal');
@@ -282,18 +325,24 @@ function setupFinalLetter(audio, reducedMotion) {
     button.disabled = true;
     button.setAttribute('aria-expanded', 'true');
     setButtonLabel('LETTRE DÉPLOYÉE');
-    article.hidden = false;
-    article.setAttribute('aria-hidden', 'true');
+
+    // The letter takes the place of the envelope, so it opens where the visitor
+    // is looking instead of below an empty stage.
+    const swapEnvelopeForLetter = () => {
+      arrival.hidden = true;
+      article.hidden = false;
+      $('.finale__meta').scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
+    };
 
     const finish = () => {
       article.setAttribute('aria-hidden', 'false');
       audio.finish();
       article.focus({ preventScroll: true });
+      if (window.ScrollTrigger) ScrollTrigger.refresh();
     };
 
     if (!window.gsap || reducedMotion) {
-      envelopeStage.hidden = true;
-      openRow.hidden = true;
+      swapEnvelopeForLetter();
       article.style.opacity = '1';
       article.style.visibility = 'visible';
       article.style.transform = 'none';
@@ -317,18 +366,22 @@ function setupFinalLetter(audio, reducedMotion) {
       .to(fragments[0], { x: 18, y: -17, rotation: 52, autoAlpha: 1, duration: 0.38, ease: 'power2.out' }, '<')
       .to(fragments[1], { x: -18, y: 8, rotation: -42, autoAlpha: 1, duration: 0.35, ease: 'power2.out' }, '<')
       .to(fragments[2], { x: 7, y: 19, rotation: 74, autoAlpha: 1, duration: 0.34, ease: 'power2.out' }, '<')
-      .to(flap, { rotateX: 176, duration: 0.78, ease: 'power3.inOut', transformOrigin: '50% 0%' }, '-=0.07')
-      .to(paper, { y: -112, duration: 0.82, ease: 'power3.out' }, '-=0.38')
+      // Past 180° the open flap leans away from the viewer, behind the paper.
+      .to(flap, { rotateX: 184, duration: 0.78, ease: 'power3.inOut', transformOrigin: '50% 0%' }, '-=0.07')
+      .set(flap, { zIndex: 1 })
+      .to(arrivalCopy, { autoAlpha: 0, duration: 0.4, ease: 'power1.out' }, '-=0.3')
+      .to(paper, { yPercent: -46, duration: 0.95, ease: 'power3.out' }, '-=0.1')
       .to(envelope, { y: -26, rotate: -2.6, scale: 0.97, autoAlpha: 0, duration: 0.7, ease: 'power2.in' }, '-=0.18')
-      .to('.arrival-envelope-stage__caption', { autoAlpha: 0, duration: 0.24 }, '<')
+      .to(caption, { autoAlpha: 0, duration: 0.24 }, '<')
       .to(openRow, { y: -10, autoAlpha: 0, duration: 0.28, ease: 'power1.in' }, '<')
+      .add(swapEnvelopeForLetter)
       .to(article, {
         y: 0,
         autoAlpha: 1,
         clipPath: 'inset(0 0 0% 0)',
         duration: 1.08,
         ease: 'power3.out'
-      }, '-=0.08');
+      });
   });
 
   return () => {
@@ -342,11 +395,9 @@ function setupFinalLetter(audio, reducedMotion) {
     setButtonLabel('Ouvrir mon dernier courrier');
     article.hidden = true;
     article.setAttribute('aria-hidden', 'true');
-    envelopeStage.hidden = false;
-    openRow.hidden = false;
+    arrival.hidden = false;
     if (window.gsap) {
-      gsap.killTweensOf([envelope, flap, seal, paper, article, openRow, fragments]);
-      gsap.set([envelope, flap, seal, paper, article, openRow, fragments, '.arrival-envelope-stage__caption'], { clearProps: 'all' });
+      gsap.set([envelope, flap, seal, paper, article, arrivalCopy, caption, openRow, ...fragments], { clearProps: 'all' });
     }
     article.style.removeProperty('opacity');
     article.style.removeProperty('visibility');
@@ -357,12 +408,6 @@ function setupFinalLetter(audio, reducedMotion) {
 
 function setupRestart(resetEnvelope, resetFinalLetter, astrolabe, yearReveal, animations) {
   $('#restart-button').addEventListener('click', () => {
-    // A restart is a state reset, not another animated transition. Temporarily
-    // bypass CSS smooth scrolling so ScrollTrigger cannot race the reset.
-    const previousScrollBehavior = document.documentElement.style.scrollBehavior;
-    document.documentElement.style.scrollBehavior = 'auto';
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-    document.documentElement.style.scrollBehavior = previousScrollBehavior;
     resetEnvelope();
     resetFinalLetter();
     $$('.wish-point').forEach((item) => item.setAttribute('aria-pressed', 'false'));
@@ -377,6 +422,8 @@ function setupRestart(resetEnvelope, resetFinalLetter, astrolabe, yearReveal, an
     yearReveal.setAccent('#dfc798');
     yearReveal.reset();
     animations?.reset?.();
+    // Last on purpose: ScrollTrigger.refresh() restores the position it recorded.
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     $('#launch-button').focus({ preventScroll: true });
   });
 }
@@ -530,7 +577,7 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal) {
     .to('.art-caption, .art-coordinate', { autoAlpha: 1, duration: 0.65, stagger: 0.08 }, '-=0.6')
     .to('.envelope-wrap', { autoAlpha: 1, y: 0, rotate: -7, scale: 1, duration: 1.25, ease: 'power2.out' }, '-=1.0')
     .add(() => {
-      gsap.to('.envelope-wrap', { y: -7, duration: 4.6, repeat: -1, yoyo: true, ease: 'sine.inOut' });
+      if (!document.body.classList.contains('is-in-flight')) floatEnvelope();
     });
 
   chapters.forEach((chapter, index) => {
@@ -586,9 +633,14 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal) {
     .to('.hero__art', { y: -34, scale: 0.965, ease: 'none' }, 0)
     .to('.art-celestial-grid', { rotation: 8, scale: 1.08, ease: 'none' }, 0);
 
+  // Elements that also have an entrance need explicit exit start values:
+  // ScrollTrigger renders a scrubbed to() on creation, while the entrance is
+  // still holding them at opacity 0, and that 0 would become the start value.
+  const exitStart = { autoAlpha: 1, y: 0, scale: 1, rotate: 0 };
+
   // Act II -> III: the route-map lifts away and yields the frame to the astrolabe.
-  gsap.to('.star-map', {
-    y: -56, scale: 0.94, rotate: 1.2, autoAlpha: 0.34, ease: 'none',
+  gsap.fromTo('.star-map', exitStart, {
+    y: -56, scale: 0.94, rotate: 1.2, autoAlpha: 0.34, ease: 'none', immediateRender: false,
     scrollTrigger: { trigger: '#voeux', start: 'top 88%', end: 'top 24%', scrub: 1 }
   });
   gsap.to('.voyage__copy', {
@@ -597,8 +649,8 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal) {
   });
 
   // Act III -> IV: the chosen constellation tilts out of the way as 2027 arrives.
-  gsap.to('.astrolabe', {
-    y: -48, scale: 0.88, rotate: -12, autoAlpha: 0.32, ease: 'none',
+  gsap.fromTo('.astrolabe', exitStart, {
+    y: -48, scale: 0.88, rotate: -12, autoAlpha: 0.32, ease: 'none', immediateRender: false,
     scrollTrigger: { trigger: '#annee', start: 'top 88%', end: 'top 24%', scrub: 1 }
   });
   gsap.to('.voeux__heading', {
@@ -612,7 +664,11 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal) {
     y: -78, scale: 0.84, autoAlpha: 0.32, ease: 'none',
     scrollTrigger: { trigger: '#lettre', start: 'top 92%', end: 'top 25%', scrub: 1 }
   });
-  gsap.to('.year__message, .year__constellation, .year__continue', {
+  gsap.fromTo('.year__message', { autoAlpha: 1, y: 0 }, {
+    y: -34, autoAlpha: 0.28, ease: 'none', immediateRender: false,
+    scrollTrigger: { trigger: '#lettre', start: 'top 92%', end: 'top 28%', scrub: 1 }
+  });
+  gsap.to('.year__constellation, .year__continue', {
     y: -34, autoAlpha: 0.28, ease: 'none', stagger: 0.04,
     scrollTrigger: { trigger: '#lettre', start: 'top 92%', end: 'top 28%', scrub: 1 }
   });
@@ -666,6 +722,7 @@ function main() {
   const yearReveal = createYearReveal();
   const audio = createAudio();
   setupPersonalization();
+  setupAnchors(reducedMotion);
   setupAudio(audio);
   const resetEnvelope = setupEnvelope(audio, cosmos, reducedMotion);
   const resetFinalLetter = setupFinalLetter(audio, reducedMotion);

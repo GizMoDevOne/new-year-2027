@@ -37,8 +37,8 @@
   transition: transform .2s ease;
 }
 .skip-link:focus { transform: translateY(0); outline: 2px solid var(--gold); outline-offset: 3px; }
-#main-content:focus { outline: none; }
-html { scroll-behavior: smooth; background: var(--ink); }
+#main-content:focus, .chapter:focus { outline: none; }
+html { background: var(--ink); }
 body {
   margin: 0;
   background: var(--ink);
@@ -936,6 +936,7 @@ main { position: relative; z-index: 2; }
 }
 .finale__wrap { width: min(760px, 100%); }
 .finale__meta {
+  scroll-margin-top: 104px;
   max-width: 690px;
   margin: 0 auto 34px;
   padding-bottom: 12px;
@@ -980,7 +981,7 @@ main { position: relative; z-index: 2; }
   position: relative;
   width: min(500px, 86%);
   height: clamp(220px, 34vw, 284px);
-  margin: 16px auto 0;
+  margin: 34px auto 44px;
   perspective: 1300px;
   isolation: isolate;
 }
@@ -1027,10 +1028,10 @@ main { position: relative; z-index: 2; }
 .arrival-envelope__paper {
   position: absolute;
   z-index: 2;
-  top: -80%;
+  top: 7%;
   left: 9%;
   width: 82%;
-  height: 150%;
+  height: 86%;
   padding: 17px 20px;
   color: #4a4b41;
   background:
@@ -1038,7 +1039,7 @@ main { position: relative; z-index: 2; }
     linear-gradient(135deg, #f3eddf, #e8dfcb 68%, #e2d7c1);
   border: 1px solid rgba(75,67,50,.19);
   box-shadow: 0 8px 18px rgba(0,0,0,.17), inset 0 0 0 5px rgba(255,255,255,.18);
-  transform: translateY(40%) translateZ(2px);
+  transform: translateZ(2px);
   will-change: transform;
 }
 .arrival-envelope__paper-head {
@@ -1193,10 +1194,11 @@ main { position: relative; z-index: 2; }
   background: #873a32;
   clip-path: polygon(0 0, 100% 18%, 67% 100%, 14% 73%);
 }
+.arrival-envelope-stage__caption b { font-weight: inherit; }
 .arrival-envelope-stage__caption {
   position: absolute;
+  top: calc(100% + 16px);
   right: 0;
-  bottom: 1px;
   left: 0;
   color: rgba(233,224,204,.34);
   font-size: 6px;
@@ -1259,7 +1261,7 @@ main { position: relative; z-index: 2; }
   .finale__meta { margin-bottom: 28px; font-size: 6px; }
   .finale__arrival-copy h2 { font-size: clamp(48px, 12vw, 66px); }
   .finale__arrival-copy > p:last-child { max-width: 315px; font-size: 9px; }
-  .arrival-envelope-stage { width: min(100%, 470px); height: clamp(205px, 58vw, 264px); margin-top: 18px; }
+  .arrival-envelope-stage { width: min(100%, 470px); height: clamp(205px, 58vw, 264px); margin-top: 30px; }
   .arrival-envelope { top: 50%; left: 50%; }
   .arrival-envelope__paper { padding: 12px 15px; }
   .arrival-envelope__paper-star { margin: 8px 0 6px; font-size: 19px; }
