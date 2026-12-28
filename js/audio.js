@@ -1,205 +1,375 @@
+// Everything is tuned to one key, G with neither its fourth nor its seventh in the
+// stars, so that the gestures of the visitor always agree with the sky. In hertz.
+const CHORDS = [
+  [98, 146.83, 246.94, 440],
+  [82.41, 164.81, 246.94, 392],
+  [130.81, 196, 293.66, 329.63],
+  [110, 164.81, 261.63, 392],
+  [73.42, 146.83, 220, 329.63]
+];
+const STARS = [587.33, 659.25, 783.99, 880, 987.77, 1174.66, 1318.51, 1567.98, 1760, 1975.53];
+
+// The sky of each act: strength of the wind, how high it blows (Hz), average time
+// between two stars (seconds), how open the chords are (Hz).
+const MOODS = [
+  { wind: 0.38, height: 420, stars: 4.6, chords: 800 }, // the desk, still indoors
+  { wind: 0.7, height: 900, stars: 2.4, chords: 1200 }, // between the constellations
+  { wind: 0.42, height: 620, stars: 3.6, chords: 1000 }, // around the instrument
+  { wind: 0.6, height: 1150, stars: 1.7, chords: 1800 }, // the year lights up
+  { wind: 0.28, height: 400, stars: 4, chords: 900 } // the last letter
+];
+
+// A celesta: ratio to the note, level and share of its length, for each partial.
+const CELESTA = [[1, 1, 1], [3.01, 0.13, 0.4], [4.02, 0.1, 0.25], [6.8, 0.035, 0.1]];
+
+const LOUDNESS = 1;
+const between = (low, high) => low + Math.random() * (high - low);
+const pick = (list, except) => {
+  const others = list.filter((item) => item !== except);
+  return others[Math.floor(Math.random() * others.length)];
+};
+
+function makeNoise(context, seconds, channels) {
+  const buffer = context.createBuffer(channels, context.sampleRate * seconds, context.sampleRate);
+  for (let channel = 0; channel < channels; channel += 1) {
+    const samples = buffer.getChannelData(channel);
+    for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
+  }
+  return buffer;
+}
+
+// The answer of a huge empty place: noise that dies away and darkens as it goes.
+function makeEcho(context) {
+  const buffer = makeNoise(context, 4.5, 2);
+  for (let channel = 0; channel < 2; channel += 1) {
+    const samples = buffer.getChannelData(channel);
+    const rise = context.sampleRate * 0.03;
+    let soft = 0;
+    for (let i = 0; i < samples.length; i += 1) {
+      const left = 1 - i / samples.length;
+      soft += (samples[i] - soft) * (0.05 + 0.6 * left * left);
+      samples[i] = soft * left ** 3 * Math.min(1, i / rise);
+    }
+  }
+  return buffer;
+}
+
 /**
- * A deliberately small sound palette for Poste Céleste.
+ * The sounds of Poste Céleste, all synthesised: a night sky that never repeats
+ * itself, and the few gestures of the journey, heard in the same space.
  * Nothing is created or played until the visitor explicitly enables sound.
  */
 export function createAudio() {
   let context = null;
   let master = null;
-  let ambientNodes = null;
+  let echo = null;
+  let grain = null;
+  let sky = null;
+  let mood = MOODS[0];
   let enabled = false;
-  let noise = null;
+  let closing = 0;
+  const playing = new Set();
 
   const ensureContext = () => {
     if (context) {
-      if (context.state === 'suspended') context.resume().catch(() => undefined);
-      return context;
+      if (context.state !== 'running') context.resume().catch(() => undefined);
+      return true;
     }
-
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return null;
-
+    if (!AudioContextClass) return false;
     try {
       context = new AudioContextClass();
       master = context.createGain();
-      master.gain.value = 0.72;
+      master.gain.value = 0;
       master.connect(context.destination);
-      if (context.state === 'suspended') context.resume().catch(() => undefined);
-      return context;
+      echo = context.createConvolver();
+      echo.buffer = makeEcho(context);
+      echo.connect(master);
+      grain = makeNoise(context, 1, 1);
+      if (context.state !== 'running') context.resume().catch(() => undefined);
+      return true;
     } catch (error) {
       console.warn('Audio Web indisponible dans ce navigateur.', error);
       context = null;
-      master = null;
-      return null;
-    }
-  };
-
-  const playNote = (frequency = 660, duration = 0.75, volume = 0.08, type = 'sine') => {
-    // Do not even instantiate AudioContext while the sound toggle is off.
-    if (!enabled) return;
-    const ctx = ensureContext();
-    if (!ctx || !master) return;
-
-    try {
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const now = ctx.currentTime;
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, now);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(Math.max(volume, 0.0002), now + 0.035);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-      oscillator.connect(gain);
-      gain.connect(master);
-      oscillator.start(now);
-      oscillator.stop(now + duration + 0.04);
-      oscillator.addEventListener('ended', () => {
-        oscillator.disconnect();
-        gain.disconnect();
-      }, { once: true });
-    } catch (error) {
-      console.warn('Une note sonore n’a pas pu être jouée.', error);
-    }
-  };
-
-  // Paper and wax are noises, not notes: a short grain of white noise through a
-  // band-pass that slides from one frequency to another.
-  const playNoise = ({ delay = 0, duration, volume, from, to = from, q = 0.8, attack = 0.004 }) => {
-    if (!enabled) return;
-    const ctx = ensureContext();
-    if (!ctx || !master) return;
-
-    try {
-      if (!noise) {
-        noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-        const samples = noise.getChannelData(0);
-        for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
-      }
-      const source = ctx.createBufferSource();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-      const start = ctx.currentTime + delay;
-      source.buffer = noise;
-      filter.type = 'bandpass';
-      filter.Q.value = q;
-      filter.frequency.setValueAtTime(from, start);
-      filter.frequency.exponentialRampToValueAtTime(to, start + duration);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(volume, start + attack);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      source.connect(filter).connect(gain).connect(master);
-      source.start(start, Math.random() * 0.4, duration + 0.05);
-      source.addEventListener('ended', () => {
-        source.disconnect();
-        filter.disconnect();
-        gain.disconnect();
-      }, { once: true });
-    } catch (error) {
-      console.warn('Un bruitage n’a pas pu être joué.', error);
-    }
-  };
-
-  const startAmbient = () => {
-    const ctx = ensureContext();
-    if (!ctx || !master || ambientNodes) return Boolean(ambientNodes);
-
-    try {
-      const low = ctx.createOscillator();
-      const high = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const ambientGain = ctx.createGain();
-      low.type = 'sine';
-      low.frequency.value = 73.42;
-      high.type = 'sine';
-      high.frequency.value = 110;
-      filter.type = 'lowpass';
-      filter.frequency.value = 420;
-      ambientGain.gain.value = 0.0001;
-      low.connect(filter);
-      high.connect(filter);
-      filter.connect(ambientGain);
-      ambientGain.connect(master);
-      low.start();
-      high.start();
-      ambientGain.gain.setTargetAtTime(0.018, ctx.currentTime, 0.8);
-      ambientNodes = { low, high, filter, ambientGain };
-      return true;
-    } catch (error) {
-      console.warn('L’ambiance sonore n’a pas pu être démarrée.', error);
-      ambientNodes = null;
       return false;
     }
   };
 
-  const stopAmbient = () => {
-    if (!context || !ambientNodes) return;
-    const now = context.currentTime;
-    const nodes = ambientNodes;
-    nodes.ambientGain.gain.cancelScheduledValues(now);
-    nodes.ambientGain.gain.setTargetAtTime(0.0001, now, 0.08);
-    ambientNodes = null;
-    window.setTimeout(() => {
-      try {
-        nodes.low.stop();
-        nodes.high.stop();
-      } catch (_) {
-        // The nodes may already have stopped if the context was interrupted.
+  // A place in the sky: `pan` from left to right, `far` from here (0) to lost in
+  // the echo (1). Older Safari cannot pan: the sound then stays in the middle.
+  const place = (pan, far) => {
+    const input = context.createGain();
+    const near = context.createGain();
+    const away = context.createGain();
+    const side = context.createStereoPanner?.();
+    near.gain.value = 1 - far;
+    away.gain.value = far;
+    if (side) side.pan.value = pan;
+    const output = side ? input.connect(side) : input;
+    output.connect(near).connect(master);
+    output.connect(away).connect(echo);
+    return { input, side };
+  };
+
+  const run = (source, start, end, offset) => {
+    if (offset === undefined) source.start(start); else source.start(start, offset);
+    if (end) source.stop(end);
+    playing.add(source);
+    source.addEventListener('ended', () => {
+      source.disconnect();
+      playing.delete(source);
+    }, { once: true });
+  };
+
+  const bell = (frequency, { delay = 0, length = 1.6, volume = 0.05, pan = 0, far = 0.3 } = {}) => {
+    const start = context.currentTime + delay;
+    const { input } = place(pan, far);
+    CELESTA.forEach(([ratio, level, share]) => {
+      const partial = context.createOscillator();
+      const envelope = context.createGain();
+      const end = start + length * share;
+      partial.frequency.value = frequency * ratio;
+      envelope.gain.setValueAtTime(0, start);
+      // The further the bell, the softer its attack.
+      envelope.gain.linearRampToValueAtTime(volume * level, start + 0.005 + far * 0.04);
+      envelope.gain.exponentialRampToValueAtTime(0.00001, end + 0.05);
+      partial.connect(envelope).connect(input);
+      run(partial, start, end + 0.06);
+    });
+  };
+
+  // Paper, wax and shooting stars are noises, not notes: a short grain of white noise
+  // through a band-pass that slides from one frequency to another.
+  const rustle = ({ delay = 0, length, volume, from, to = from, q = 0.8, attack = 0.004, pan = 0, panTo = pan, far = 0.12, sweep = false }) => {
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const envelope = context.createGain();
+    const start = context.currentTime + delay;
+    const { input, side } = place(pan, far);
+    source.buffer = grain;
+    source.loop = true;
+    filter.type = 'bandpass';
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, start);
+    filter.frequency.exponentialRampToValueAtTime(to, start + length);
+    const ramp = sweep ? 'linearRampToValueAtTime' : 'exponentialRampToValueAtTime';
+    envelope.gain.setValueAtTime(0.0001, start);
+    envelope.gain[ramp](volume, start + attack);
+    envelope.gain[ramp](0.0001, start + length);
+    if (side && panTo !== pan) {
+      side.pan.setValueAtTime(pan, start);
+      side.pan.linearRampToValueAtTime(panTo, start + length);
+    }
+    source.connect(filter).connect(envelope).connect(input);
+    run(source, start, start + length + 0.05, Math.random());
+  };
+
+  // Three layers, each on its own irregular clock: they never meet twice the same way.
+  const createSky = () => {
+    const timers = new Set();
+    const later = (task, seconds) => {
+      const timer = window.setTimeout(() => {
+        timers.delete(timer);
+        task();
+      }, seconds * 1000);
+      timers.add(timer);
+    };
+    const glide = (param, value, slowness) => param.setTargetAtTime(value, context.currentTime, slowness);
+    // Not quite a sine, not yet a violin: warm enough for the speakers of a laptop.
+    const timbre = context.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, 0.55, 0.32, 0.16, 0.1, 0.06]));
+    let chord = null;
+
+    // The wind: a dark breath, and inside it three thin voices that sing the chord.
+    const air = context.createBufferSource();
+    const breath = context.createBiquadFilter();
+    const strength = context.createGain();
+    air.buffer = makeNoise(context, 7, 2);
+    air.loop = true;
+    breath.type = 'lowpass';
+    breath.frequency.value = 200;
+    strength.gain.value = 0;
+    air.connect(breath).connect(strength).connect(place(0, 0.25).input);
+    const voices = [-0.6, 0.1, 0.65].map((pan) => {
+      const pipe = context.createBiquadFilter();
+      const level = context.createGain();
+      pipe.type = 'bandpass';
+      pipe.Q.value = 55;
+      pipe.frequency.value = 440;
+      level.gain.value = 0;
+      air.connect(pipe).connect(level).connect(place(pan, 0.7).input);
+      return { pipe, level };
+    });
+    run(air, context.currentTime);
+    const gust = () => {
+      const force = between(0.3, 1) * mood.wind;
+      glide(strength.gain, force * 0.19, between(1.2, 2.6));
+      glide(breath.frequency, mood.height * (0.45 + force) * between(0.7, 1.2), between(1.4, 3));
+      voices.forEach(({ level }) => glide(level.gain, Math.random() ** 2 * mood.wind * 0.85, between(1.5, 3)));
+      later(gust, between(2.5, 6.5));
+    };
+
+    // The chords: every note comes and goes at its own pace, over the previous ones.
+    const sustain = (frequency, { delay, length, volume, pan }) => {
+      const start = context.currentTime + delay;
+      const end = start + length;
+      const { input } = place(pan, 0.5);
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(mood.chords * 0.4, start);
+      filter.frequency.linearRampToValueAtTime(mood.chords * between(0.8, 1.2), start + length * 0.45);
+      filter.frequency.linearRampToValueAtTime(mood.chords * 0.3, end);
+      filter.connect(input);
+      input.gain.setValueAtTime(0, start);
+      input.gain.linearRampToValueAtTime(volume, start + length * 0.35);
+      input.gain.linearRampToValueAtTime(volume * 0.7, start + length * 0.6);
+      input.gain.linearRampToValueAtTime(0, end);
+      // Two strings slightly out of tune, one well behind the other: as strong as each
+      // other, they would cancel out every few seconds, like a pulse.
+      [[1, -1], [0.35, 1]].forEach(([level, side]) => {
+        const string = context.createOscillator();
+        const weight = context.createGain();
+        weight.gain.value = level;
+        string.setPeriodicWave(timbre);
+        string.frequency.value = frequency;
+        string.detune.value = side * between(2, 6);
+        string.connect(weight).connect(filter);
+        run(string, start, end);
+      });
+    };
+    const breathe = () => {
+      const first = !chord;
+      chord = pick(CHORDS, chord);
+      chord.forEach((frequency, rank) => sustain(frequency, {
+        delay: first ? 0 : rank * between(0.5, 1.8),
+        length: first ? between(11, 14) : between(15, 21),
+        volume: [0.055, 0.056, 0.046, 0.034][rank] * between(0.75, 1.15),
+        pan: [0, -0.35, 0.4, between(-0.6, 0.6)][rank]
+      }));
+      voices.forEach(({ pipe }, rank) => glide(pipe.frequency, chord[rank + 1] * (rank ? 2 : 4), between(0.8, 2.4)));
+      later(breathe, first ? 7 : between(10, 14));
+    };
+
+    // The stars, alone or by three, as when the eye joins the dots.
+    const twinkle = () => {
+      const far = between(0.35, 0.92);
+      const pan = between(-0.9, 0.9);
+      const note = Math.floor(Math.random() * STARS.length);
+      const together = Math.random() < 0.24 ? 3 : 1;
+      for (let rank = 0; rank < together; rank += 1) {
+        bell(STARS[(note + rank * 2) % STARS.length], {
+          delay: rank * between(0.16, 0.42),
+          length: between(2, 4),
+          volume: (1.15 - far) * 0.1 / Math.sqrt(together),
+          pan: Math.max(-1, Math.min(1, pan + rank * 0.18)),
+          far
+        });
       }
-      nodes.low.disconnect();
-      nodes.high.disconnect();
-      nodes.filter.disconnect();
-      nodes.ambientGain.disconnect();
-    }, 420);
+      later(twinkle, 0.35 - Math.log(1 - Math.random() * 0.95) * mood.stars);
+    };
+
+    breathe();
+    gust();
+    later(twinkle, 2.2);
+    return {
+      turn: () => glide(breath.frequency, mood.height, 2),
+      stop() { timers.forEach((timer) => window.clearTimeout(timer)); }
+    };
+  };
+
+  const hush = () => {
+    sky?.stop();
+    sky = null;
+    playing.forEach((source) => source.stop());
+    playing.clear();
+  };
+
+  // Nothing is ever created for a visitor who left the sound off.
+  const heard = (sound) => (...values) => {
+    if (!enabled || !ensureContext()) return;
+    try {
+      sound(...values);
+    } catch (error) {
+      console.warn('Un son n’a pas pu être joué.', error);
+    }
   };
 
   return {
     toggle() {
-      if (!enabled) {
-        enabled = startAmbient();
-      } else {
+      window.clearTimeout(closing);
+      if (enabled) {
         enabled = false;
-        stopAmbient();
+        master.gain.setTargetAtTime(0, context.currentTime, 0.16);
+        closing = window.setTimeout(() => {
+          hush();
+          context.suspend().catch(() => undefined);
+        }, 1000);
+        return false;
+      }
+      if (!ensureContext()) return false;
+      try {
+        sky ??= createSky();
+        master.gain.setTargetAtTime(LOUDNESS, context.currentTime, 0.05);
+        enabled = true;
+      } catch (error) {
+        console.warn('L’ambiance sonore n’a pas pu être démarrée.', error);
       }
       return enabled;
     },
     isEnabled() { return enabled; },
     isSupported() { return Boolean(window.AudioContext || window.webkitAudioContext); },
-    dispatch() {
-      playNote(554.37, 0.9, 0.065, 'sine');
-      window.setTimeout(() => playNote(830.61, 1.05, 0.04, 'sine'), 150);
+    // The act on screen, from 0 to 4: the sky changes with it.
+    travel(act) {
+      mood = MOODS[act] ?? mood;
+      if (enabled) sky?.turn();
     },
+    dispatch: heard(() => {
+      bell(587.33, { length: 2, volume: 0.12, pan: -0.15 });
+      bell(880, { delay: 0.15, length: 2.4, volume: 0.08, pan: 0.2, far: 0.45 });
+    }),
+    // A shooting star, from one ear to the other: 1 towards the right, -1 towards the left.
+    shoot: heard((side, length) => {
+      rustle({ length, volume: 0.14, from: 5200, to: 900, q: 2.2, attack: length * 0.35, sweep: true, pan: side * -0.85, panTo: side * 0.85, far: 0.6 });
+      [9, 7, 5, 4, 2].forEach((note, rank) => bell(STARS[note], {
+        delay: length * (0.3 + rank * 0.13), length: 1.4, volume: 0.034, pan: side * (rank * 0.35 - 0.7), far: 0.75
+      }));
+    }),
     // Wax: a dry tick over a small dull knock.
-    crack() {
-      playNoise({ duration: 0.05, volume: 0.16, from: 2600, to: 1500, q: 1.1, attack: 0.002 });
-      playNoise({ delay: 0.035, duration: 0.07, volume: 0.07, from: 1700, to: 900, q: 1.4, attack: 0.002 });
-      playNote(150, 0.12, 0.05, 'sine');
-    },
+    crack: heard(() => {
+      rustle({ length: 0.05, volume: 0.24, from: 2600, to: 1500, q: 1.1, attack: 0.002 });
+      rustle({ delay: 0.035, length: 0.07, volume: 0.11, from: 1700, to: 900, q: 1.4, attack: 0.002 });
+      rustle({ length: 0.13, volume: 0.3, from: 170, to: 110, q: 2, attack: 0.004 });
+    }),
     // Paper: two light strokes, the flap then the letter.
-    unfold() {
-      playNoise({ duration: 0.42, volume: 0.075, from: 2100, to: 3600, q: 0.7, attack: 0.12 });
-      playNoise({ delay: 0.62, duration: 0.8, volume: 0.06, from: 3000, to: 1700, q: 0.6, attack: 0.3 });
-    },
-    select(index = 0) {
-      const notes = [659.25, 523.25, 440, 783.99];
-      playNote(notes[index % notes.length], 0.62, 0.045, 'triangle');
-    },
-    converge() {
-      [196, 293.66, 392].forEach((frequency, index) => {
-        window.setTimeout(() => playNote(frequency, 0.95, 0.026 + index * 0.006, 'sine'), index * 260);
+    unfold: heard(() => {
+      rustle({ length: 0.42, volume: 0.12, from: 2100, to: 3600, q: 0.7, attack: 0.12 });
+      rustle({ delay: 0.62, length: 0.8, volume: 0.1, from: 3000, to: 1700, q: 0.6, attack: 0.3 });
+    }),
+    select: heard((index = 0) => {
+      bell([659.25, 523.25, 440, 783.99][index % 4], { length: 1.8, volume: 0.1, pan: [0, 0.4, 0, -0.4][index % 4], far: 0.35 });
+    }),
+    converge: heard(() => {
+      [196, 293.66, 392].forEach((frequency, rank) => {
+        bell(frequency, { delay: rank * 0.26, length: 2.2, volume: 0.075 + rank * 0.01, pan: rank * 0.3 - 0.3, far: 0.5 });
       });
-    },
-    reveal() {
-      playNote(392, 2.8, 0.05, 'sine');
-      window.setTimeout(() => playNote(587.33, 3, 0.04, 'sine'), 180);
-      window.setTimeout(() => playNote(783.99, 3.2, 0.03, 'sine'), 390);
-    },
-    finish() { playNote(659.25, 1.05, 0.04, 'sine'); },
+    }),
+    reveal: heard(() => {
+      [196, 392, 587.33, 783.99, 987.77].forEach((frequency, rank) => {
+        bell(frequency, { delay: rank * 0.17, length: 4.5, volume: 0.11 - rank * 0.013, pan: (rank % 2 ? 0.16 : -0.16) * rank, far: 0.45 });
+      });
+    }),
+    finish: heard(() => {
+      bell(659.25, { length: 2.4, volume: 0.09 });
+      bell(987.77, { delay: 0.22, length: 3, volume: 0.055, pan: 0.25, far: 0.5 });
+    }),
     dispose() {
       enabled = false;
-      stopAmbient();
+      window.clearTimeout(closing);
+      hush();
       if (context && context.state !== 'closed') context.close().catch(() => undefined);
       context = null;
       master = null;
-      noise = null;
+      echo = null;
+      grain = null;
     }
   };
 }

@@ -107,6 +107,14 @@ function setupAudio(audio) {
     label.textContent = enabled ? 'SON ON' : 'SON OFF';
     if (enabled) audio.dispatch();
   });
+
+  // The act that crosses the middle of the screen gives its colour to the sky.
+  const acts = $$('.chapter');
+  const observer = new IntersectionObserver((entries) => {
+    const current = entries.find((entry) => entry.isIntersecting);
+    if (current) audio.travel(acts.indexOf(current.target));
+  }, { rootMargin: '-50% 0px' });
+  acts.forEach((act) => observer.observe(act));
 }
 
 function floatEnvelope() {

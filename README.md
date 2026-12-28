@@ -84,6 +84,8 @@ Les modules sont annoncés dans l'en-tête de `index.html` (`modulepreload`) pou
 
 Les sons sont générés en temps réel avec la Web Audio API ; aucun fichier audio externe n'est requis. Rien ne se joue avant activation volontaire du bouton « Son ».
 
+Le fond est un ciel de nuit qui ne se répète jamais : un vent, des accords qui se relaient, des étoiles qui tintent au hasard et, de temps en temps, une étoile filante, la même que celle qui traverse l'écran. Le tableau `MOODS`, en tête de `js/audio.js`, règle pour chaque acte la force du vent, sa hauteur, l'intervalle moyen entre deux étoiles et l'éclat des accords.
+
 ## Comportements à préserver
 
 - « Recommencer » détruit les animations en cours et remet la page dans l'état d'une première visite : position, astrolabe, route, couleur, particules et lettres. Les noms, eux, restent : ils appartiennent au lien.
