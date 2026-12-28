@@ -144,12 +144,19 @@ function setupAudio(audio) {
     label.textContent = enabled ? 'SON ON' : 'SON OFF';
     if (enabled) audio.dispatch();
   });
+}
 
-  // The act that crosses the middle of the screen gives its colour to the sky.
+// The act that crosses the middle of the screen gives its colour to the sound of
+// the sky, and says at the top of the page where the letter is.
+function followActs(audio) {
   const acts = $$('.chapter');
+  const status = $('#dispatch-status');
   const observer = new IntersectionObserver((entries) => {
-    const current = entries.find((entry) => entry.isIntersecting);
-    if (current) audio.travel(acts.indexOf(current.target));
+    // A busy page can receive several moves at once: only the latest one counts.
+    const current = entries.sort((a, b) => a.time - b.time).findLast((entry) => entry.isIntersecting)?.target;
+    if (!current) return;
+    audio.travel(acts.indexOf(current));
+    status.textContent = current.dataset.status;
   }, { rootMargin: '-50% 0px' });
   acts.forEach((act) => observer.observe(act));
 }
@@ -266,7 +273,6 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
   const crossing = createStarCrossing($('.letter-card__star'), cosmos);
   const status = $('#dispatch-status');
   const resetLabel = keepTexts(buttonLabel);
-  const resetStatus = keepTexts(status);
   let launched = false;
   let landed = false;
   let deskVisible = true;
@@ -329,11 +335,9 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
   new IntersectionObserver((entries) => {
     deskVisible = entries.at(-1).isIntersecting;
     tidyDesk();
-    if (deskVisible && !launched) resetStatus();
   }, { rootMargin: '-2px 0px' }).observe($('#accueil'));
 
   const land = ({ crossed = false } = {}) => {
-    status.textContent = 'POSITION : ORBITE 02';
     voyage.focus({ preventScroll: true });
     // Only ever carry the visitor forward: someone who scrolled on during the
     // flight must not be pulled back.
@@ -451,7 +455,6 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
 
   return () => {
     resetDesk();
-    resetStatus();
     cosmos.resetDispatch();
     flight.progress = 0;
     if (window.gsap) {
@@ -1101,6 +1104,7 @@ function main() {
   showNames();
   setupAnchors(reducedMotion);
   setupAudio(audio);
+  followActs(audio);
   setupShootingStars(cosmos, audio);
   countVisit();
   const resetEnvelope = setupEnvelope(audio, cosmos, reducedMotion);
