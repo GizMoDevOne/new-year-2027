@@ -1,135 +1,262 @@
-# Poste Céleste, édition 2027 · V8
+<h1 align="center">
+  <br>
+  Poste Céleste 2027
+  <br>
+</h1>
 
-Une expérience de vœux interactive en HTML, CSS et JavaScript natifs. Cinq actes racontent l'expédition d'une lettre à travers une carte céleste, un astrolabe mécanique et une révélation de particules avant l'ouverture d'un dernier courrier personnel.
+<p align="center">
+  <a href="https://saythanks.io/to/GizMoDevOne" target="_blank">
+    <img src="https://img.shields.io/badge/SayThanks.io-%E2%98%BC-1EAEDB.svg">
+  </a>
+  <a href="https://www.paypal.me/GizMoDevOne" target="_blank">
+    <img src="https://img.shields.io/badge/$-donate-ff69b4.svg?maxAge=2592000&amp;style=flat">
+  </a>
+</p>
 
-## Lancer le projet
+<p align="center">
+An interactive New Year greeting told in five acts: a sealed letter crosses the night sky, stops at a brass astrolabe to collect a wish, turns into the year 2027, then gives itself back to the stars. Built with plain HTML, CSS and JavaScript, Three.js and GSAP, with no build step. Every letter carries the names you put in its link.
+</p>
 
-Le projet utilise des modules JavaScript et une import map : il faut le servir en HTTP, plutôt que d'ouvrir `index.html` directement.
+![Four scenes of Poste Céleste 2027: the opened letter, the astrolabe, the year 2027 and the name written in stars](assets/images/new-year-2027-screen.jpg)
 
-Avec Python :
+**Table of Content**
 
-```bash
-python -m http.server 8000
-```
+- [Features ✨](#features-)
+- [Tech Stack](#tech-stack)
+- [Getting Started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Installation](#installation)
+- [Usage](#usage)
+  - [Send a letter to someone](#send-a-letter-to-someone)
+  - [The five acts](#the-five-acts)
+  - [Mouse, touch \& keyboard](#mouse-touch--keyboard)
+  - [Sound](#sound)
+  - [Change the texts and the wishes](#change-the-texts-and-the-wishes)
+- [Project Structure](#project-structure)
+- [Implementation Details](#implementation-details)
+- [Deployment](#deployment)
+- [Contributing](#contributing)
+  - [Bug Reports and Feature Requests](#bug-reports-and-feature-requests)
+  - [Code Style](#code-style)
+- [Author](#author)
+- [🚀 About Me](#-about-me)
+- [Acknowledgements](#acknowledgements)
+- [Buy me a coffee](#buy-me-a-coffee)
+- [Show your support](#show-your-support)
+- [License](#license)
 
-Puis ouvrir `http://localhost:8000` dans un navigateur récent.
+## Features ✨
 
-Aucune installation npm ni étape de compilation n'est nécessaire. Les bibliothèques et les polices sont incluses dans le projet : la page ne charge rien depuis un serveur externe.
+* **Personal letters:** the names of the recipient and the sender come from the link, accents, hyphens and spaces included. They appear on the envelopes, in the letter, and in the sky at the very end.
+* **A paper envelope you open:** built in CSS 3D, it leans under the pointer and changes light. The wax seal cracks, the letter slides out of its pocket, and the star printed on it opens to let you through to the sky behind.
+* **A star atlas that draws itself:** an SVG chart with a conic projection stays on screen while the scroll moves the courier along. It traces its own route, the constellations appear as it passes, and its coordinates are read from the projection.
+* **A brass astrolabe in 3D:** pick one of four wishes (joy, love, serenity, adventure) and the needle swings to it. The two inner rings turn under the mouse or the finger. The instrument then comes apart and lets its four stars go.
+* **2027 written in dust:** thousands of grains follow the four stars, meet, and settle on the digits in the colour of the chosen wish. Stir them with the pointer: every grain finds its way back at its own pace.
+* **A way out worthy of the journey:** once read, the last letter is folded in three, sealed, and becomes a comet. After a silence it bursts, and its stars write *Bonne année* and the name of the reader as a glinting constellation.
+* **A night sky that never repeats:** a Milky Way painted once at start-up, two fields of stars, and a shooting star every now and then.
+* **Generated sound:** wind, chords, chimes, cracking wax, folding paper, a burst and a great bell, all synthesized in real time. Each act has its own mood, and nothing plays before you ask for it.
+* **Postal tracking:** the status at the top of the page follows the letter from *Service en orbite* to *Arrivé à destination* (hidden on phones, where there is no room for it).
+* **Sharing:** native share sheet where the browser offers one, a copy button everywhere else, and a preview card for messaging apps.
+* **Discreet visit counter:** a single number in the footer, no cookie, nothing stored about the visitor. Optional, and the only part that needs PHP.
+* **Accessible by design:** the whole journey works with the keyboard, the focus follows the story, and `prefers-reduced-motion` goes straight to the still images.
+* **Nothing breaks the story:** without WebGL, an engraved astrolabe and typographic titles take over; without GSAP, the journey stays complete with fewer animations.
+* **Responsive layout:** fewer stars and grains, a capped resolution and a chart that follows the envelope on small screens.
 
-## Personnaliser une lettre
+The interface itself is in French.
 
-Les paramètres `to` et `from` définissent le destinataire et l'expéditeur :
+## Tech Stack
+
+<img src="https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white"><img src="https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white"><img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black"><img src="https://img.shields.io/badge/Three.js-000000?style=for-the-badge&logo=threedotjs&logoColor=white"><img src="https://img.shields.io/badge/GSAP-88CE02?style=for-the-badge&logo=greensock&logoColor=white"><img src="https://img.shields.io/badge/Web%20Audio%20API-8A2BE2?style=for-the-badge">
+
+Vanilla JavaScript modules, no framework, no bundler, no build step. The only libraries are Three.js `0.170.0` for the 3D scenes, and GSAP `3.12.5` with ScrollTrigger for the choreography. They are vendored in `js/vendor/`, and the two typefaces (Instrument Serif and DM Mono) are self-hosted in `assets/fonts/`: nothing is fetched from a third party at any point.
+
+## Getting Started
+
+### Prerequisites
+
+- A modern browser with WebGL and Web Audio API support. The journey has been tested in Chrome, on a computer and on a simulated phone; Firefox, Safari and real phones are still to be checked.
+- **A local web server.** The page uses JavaScript modules and an import map, which browsers refuse to load from `file://`: double-clicking `index.html` is not enough.
+- PHP, only if you want the visit counter.
+
+### Installation
+
+1. **Clone the repository:**
+
+    ```bash
+    git clone https://github.com/GizMoDevOne/new-year-2027.git
+    cd new-year-2027
+    ```
+
+2. **Serve the folder**, no install required:
+
+    ```bash
+    # If you have Python installed:
+    python -m http.server 8000
+
+    # Or with PHP, which also runs the visit counter:
+    php -S localhost:8000
+    ```
+
+3. **Open** `http://localhost:8000` in your browser.
+
+## Usage
+
+### Send a letter to someone
+
+Add the two names to the address of the page:
 
 ```text
 http://localhost:8000/?to=Camille&from=Thomas
 ```
 
-Les valeurs sont insérées avec `textContent`, normalisées et limitées en longueur. Les accents et la ponctuation des noms sont conservés.
+| You want              | Write                          | The sky shows                 |
+| --------------------- | ------------------------------ | ----------------------------- |
+| A simple name         | `?to=Camille&from=Thomas`      | Bonne année Camille           |
+| An accent             | `?to=Élodie&from=François`     | Bonne année Élodie            |
+| A hyphenated name     | `?to=Jean-François`            | Bonne année Jean-François     |
+| Two words             | `?to=Marie+Hélène`             | Bonne année Marie Hélène      |
+| Two people            | `?to=Paul+et+Léa`              | Bonne année Paul et Léa       |
+| No name in particular | nothing at all                 | Bonne année                   |
 
-Pour modifier le texte de la lettre, éditer les paragraphes de `#final-letter` dans `index.html`.
+* **Spaces:** write `+` instead. Many messaging apps cut a link at the first space.
+* **The `&` sign** separates the two names in a link: write `et`, or `%26` if you really want the sign.
+* **To be safe,** open your link once, go to the last letter and use *Copier le lien*: the copied address is encoded in full, so that accents survive any app.
+* Names are cut at 60 characters and always displayed as plain text, never as HTML.
 
-Pour modifier les quatre souhaits (titre, azimut, couleur, texte, phrase finale), éditer l'objet `WISHES` au début de `js/main.js` : l'astrolabe, les étoiles et les particules reçoivent leurs réglages de là. Les textes affichés avant tout choix sont ceux de `index.html`, et « Recommencer » les remet en place.
+### The five acts
 
-## Les cinq actes
+| Act | Title                    | What happens                                                                     |
+| --- | ------------------------ | -------------------------------------------------------------------------------- |
+| 1   | The celestial desk       | Open the envelope with the button, or by clicking on the paper itself            |
+| 2   | The chart of the journey | Scroll to move the letter through three constellations                           |
+| 3   | The wish factory         | Choose a star on the astrolabe: it colours everything that follows               |
+| 4   | The birth of 2027        | The dust gathers, writes the year, then plays with your pointer                  |
+| 5   | The last letter          | Open it, read it, then *Confier ma lettre aux étoiles*. Share it or start again |
 
-1. **Le bureau céleste** : enveloppe en papier CSS 3D, qui penche sous le pointeur et change de lumière. Au clic sur le bouton ou sur l'enveloppe, le sceau de cire se fend, la lettre sort de sa poche, puis l'étoile imprimée s'ouvre et laisse passer vers le ciel de l'acte suivant.
-2. **La carte du voyage** : planche d'atlas en SVG (projection conique, équateur, écliptique) qui reste à l'écran pendant que le défilement fait avancer le courrier. Il trace lui-même sa route, les constellations se dessinent à son passage, ses coordonnées sont lues dans la projection et un texte accompagne chacune des trois étapes. Sur petit écran, le cadre suit l'enveloppe au lieu de réduire la carte. À l'arrivée au Port apparaît le lien « Choisir un souhait », qui mène à l'astrolabe. Les textes des étapes s'éditent dans `.voyage-log`, dans `index.html`.
-3. **La fabrique à souhaits** : astrolabe Three.js en laiton patiné et acier bleui, avec limbe gradué, deux cardans et une aiguille. Les quatre boutons HTML posés sur les médaillons pilotent l'aiguille, les anneaux, l'accent coloré et la suite du récit. L'instrument s'assemble à l'arrivée, puis se démonte et laisse partir ses quatre étoiles vers l'acte IV. Le lien « Rejoindre 2027 » les suit jusqu'à la formation du millésime ; molette, doigt, clic ou clavier reprennent la main à tout moment.
-4. **La naissance de 2027** : la poussière des anneaux suit quatre étoiles jusqu'au centre, puis compose les chiffres à partir du masque typographique Instrument Serif. La scène reste à l'écran le temps de cette formation, qui suit le défilement. Une fois les chiffres écrits, la souris ou le doigt entraîne la poussière sur son passage, puis chaque grain revient à sa place à son rythme ; les constantes `STIR_*`, en tête de `js/year-reveal.js`, règlent la force du geste.
-5. **La dernière lettre** : enveloppe et cire animées, à ouvrir elle aussi par le bouton ou par le papier, puis lettre personnalisée avec signature, partage natif quand le navigateur le propose et copie du lien.
+| Wish                   | Azimuth | Colour             |
+| ---------------------- | ------- | ------------------ |
+| Joy (*Joie*)           | 0°      | Saffron `#ffbf3f`  |
+| Love (*Amour*)         | 90°     | Carmine `#ff5266`  |
+| Serenity (*Sérénité*)  | 180°    | Azure `#4fb4ff`    |
+| Adventure (*Aventure*) | 270°    | Verdigris `#52d99a` |
 
-## Architecture
+### Mouse, touch & keyboard
 
-```text
-poste-celeste/
-├── index.html
-├── README.md
-├── assets/
-│   ├── fonts/          # Instrument Serif et DM Mono (WOFF2), licences OFL
-│   └── images/         # favicon SVG et ICO, icône Apple, image d'aperçu du lien
+| Action                         | Effect                                                              |
+| ------------------------------ | ------------------------------------------------------------------- |
+| Scroll                         | Moves the story forward or back, at any time                        |
+| Buttons between the acts       | Glide to the next act; any gesture takes over at once               |
+| Move over the envelope         | The paper leans and catches the light (mouse only)                  |
+| Drag an inner ring             | Turns it; a vertical swipe still scrolls the page                   |
+| Move over 2027                 | Stirs the dust; on a phone, slide a finger sideways                 |
+| `Tab`, `Enter`, `Space`        | The whole journey, with a visible focus and a link to skip the menu |
+
+### Sound
+
+Click **SON OFF** at the top of the page to switch it on. The sounds are worth it when the letter leaves for the stars. The experience is complete without them.
+
+### Change the texts and the wishes
+
+* **The letter:** edit the paragraphs of `#final-letter` in `index.html`.
+* **The steps of the journey:** edit `.voyage-log` in `index.html`.
+* **The status at the top:** edit the `data-status` of each section in `index.html`.
+* **The four wishes** (title, azimuth, colour, description, closing line): edit `WISHES` at the top of `js/main.js`. The astrolabe, the stars, the dust and the final name all read from it.
+* **The pace between the acts:** `GLIDES` in `js/main.js`.
+* **The mood of each act:** `MOODS` at the top of `js/audio.js` (wind, pitch, chimes, chords).
+* **The dust of 2027:** the `STIR_*` constants at the top of `js/year-reveal.js`.
+
+## Project Structure
+
+```
+new-year-2027/
+├── index.html                    entry point: texts, SVG chart, import map
+├── views.php                     visit counter (optional)
 ├── css/
-│   └── style.css
-├── views.php           # compteur de visites (facultatif)
-└── js/
-    ├── main.js         # contenu, interactions, orchestration GSAP
-    ├── scene.js        # ciel Three.js persistant
-    ├── astrolabe.js    # instrument 3D de l'acte III
-    ├── year-reveal.js  # particules 3D de l'acte IV
-    ├── audio.js        # sons synthétisés avec Web Audio API
-    └── vendor/         # Three.js, GSAP et ScrollTrigger, version dans le nom du fichier
+│   └── style.css                 all styles, paper and wax included
+├── js/
+│   ├── main.js                   names, wishes, interactions, GSAP choreography
+│   ├── scene.js                  the persistent sky: Milky Way, stars, camera
+│   ├── astrolabe.js              the 3D instrument of act 3
+│   ├── year-reveal.js            the dust of act 4
+│   ├── farewell.js               the last letter: folded, sealed, sent
+│   ├── constellation.js          the comet, the burst and the name in stars
+│   ├── audio.js                  every sound, synthesized with Web Audio
+│   └── vendor/                   Three.js, GSAP and ScrollTrigger, version in the name
+└── assets/
+    ├── fonts/                    Instrument Serif and DM Mono, with their licenses
+    └── images/                   icons, link preview, README screenshot
 ```
 
-### État de l'application
+## Implementation Details
 
-Les noms lus dans le lien et le souhait choisi vivent dans un seul objet, `appState`, dans `js/main.js` :
+* **One state:** the names and the chosen wish live in a single object, `appState`, in `js/main.js`. Only `readLink()` and `chooseWish()` write to it, and the restart puts everything else back to a first visit.
+* **GSAP is the conductor:** the Three.js modules expose progress values and methods (`setDispatch`, `setProgress`, `flight`, `clock`) and never animate on their own what the story controls.
+* **The sky is painted once,** at start-up, in a texture, then crossed by a moving camera. Keep it clear: no translucent layer over the acts, no light grain over the page.
+* **Crossing the star:** the sky canvas passes in front of the page, cut to the shape of the star printed on the letter, while a dimmed picture of it stays behind the paper.
+* **The digits and the name** come from the typeface itself: the text is drawn on a hidden canvas, read pixel by pixel, then turned into grains, stars and lines.
+* **Rendering stops** when a 3D scene leaves the screen, and everything stops when the tab is hidden.
+* **No `scroll-behavior: smooth` on `html`:** ScrollTrigger would measure wrong positions at every resize. Smooth scrolling is asked for on click.
+* **The first screen** waits for a steady frame rate before its entrance. If the scripts are late, the stylesheet shows everything by itself after 2 seconds.
+* **`modulepreload`:** every module is announced in the head of `index.html`. Update that list, below the import map, when you change the version of Three.js.
+* **Plain signs:** each ✳, ↗ or ↘ in `index.html` is followed by `&#xFE0E;`. Without it, a phone may draw a colour emoji instead.
 
-```js
-{ recipient: 'Camille', sender: 'Thomas', selectedWish: 'serenite', wishColor: '#8ea7b5' }
-```
+## Deployment
 
-Seules `readLink()` et `chooseWish()` y écrivent. `chooseWish()` met aussi à jour tout ce qui en dépend (boutons, textes, teinte de la page, astrolabe, particules, phrase finale) ; appelée sans souhait, elle remet l'ensemble dans l'état d'une première visite.
+Upload `index.html`, `views.php` and the `assets/`, `css/` and `js/` folders to any host, preferably over HTTPS, which native sharing and the clipboard require. Leave the `.git` folder out.
 
-### Dépendances locales
+* **Static hosts** (GitHub Pages, Netlify, Vercel): everything works except the counter, which stays hidden without PHP.
+* **Visit counter:** `views.php` creates `views.txt` on the first visit, so the folder must be writable. Never upload your local `views.txt`: it would replace the real total.
+* **Link preview:** the `og:` tags in the head of `index.html` hold the title, the sentence and the image shown by messaging apps. `og:image` needs the full address of the site: change it if you host the page elsewhere.
 
-- Three.js `0.170.0` (version minifiée) dans `js/vendor/`, via une import map.
-- GSAP `3.12.5` et ScrollTrigger dans `js/vendor/`.
-- Instrument Serif et DM Mono dans `assets/fonts/`, déclarées en tête de `css/style.css`, avec polices de repli.
+## Contributing
 
-Ne pas ajouter `scroll-behavior: smooth` sur `html` : ScrollTrigger mesurerait mal ses positions à chaque redimensionnement. Le défilement doux est demandé au clic, dans `js/main.js`. La durée du trajet vers les actes III, IV et V se règle dans `GLIDES` ; un geste du visiteur l'interrompt.
+We welcome contributions to improve Poste Céleste! Here's how you can help:
 
-### Ouverture de la page
+1. Fork the repository.
+2. Create a new branch (`git checkout -b feature-branch`).
+3. Commit your changes (`git commit -m 'Add new feature'`).
+4. Push to the branch (`git push origin feature-branch`).
+5. Open a pull request.
 
-Le premier écran reste sombre jusqu'à ce que `js/main.js` joue l'entrée en scène, une fois le rythme d'affichage régulier. Si les scripts tardent, la feuille de style affiche tout d'elle-même après 2 secondes, et l'entrée n'est alors pas rejouée. Sans JavaScript, le premier écran est visible immédiatement.
+### Bug Reports and Feature Requests
 
-Les modules sont annoncés dans l'en-tête de `index.html` (`modulepreload`) pour être téléchargés ensemble. En ajouter un ou changer de version de Three.js demande de mettre cette liste à jour, sous l'import map.
+If you encounter any issues or have ideas for new features, please create an issue on the [GitHub Issues](https://github.com/GizMoDevOne/new-year-2027/issues) page.
 
-Les sons sont générés en temps réel avec la Web Audio API ; aucun fichier audio externe n'est requis. Rien ne se joue avant activation volontaire du bouton « Son ».
+### Code Style
 
-Le fond est un ciel de nuit qui ne se répète jamais : un vent, des accords qui se relaient, des étoiles qui tintent au hasard et, de temps en temps, une étoile filante, la même que celle qui traverse l'écran. Le tableau `MOODS`, en tête de `js/audio.js`, règle pour chaque acte la force du vent, sa hauteur, l'intervalle moyen entre deux étoiles et l'éclat des accords.
+Please follow the existing code style and conventions. Ensure your code is clean and well-documented.
 
-### Compteur de visites
+## Author
 
-À chaque chargement, dès que la page est à l'écran, `js/main.js` appelle `views.php`, qui ajoute 1 au nombre gardé dans `views.txt` et le renvoie au pied de page. Recharger la page compte une nouvelle visite. Rien n'est enregistré sur le visiteur, et aucun cookie n'est posé.
+- [@GizMoDevOne](https://github.com/GizMoDevOne)
 
-`views.txt` est créé tout seul à la première visite ; le dossier doit être accessible en écriture. Ne pas envoyer le `views.txt` local en ligne : il remplacerait le vrai total. Sans PHP, le compteur ne s'affiche pas et le reste fonctionne.
+## 🚀 About Me
+I'm a simple web developer, passionate about music and technology. I love creating innovative and user-friendly applications that make a positive impact on people's lives.
 
-### Le ciel
+## Acknowledgements
 
-`js/scene.js` peint la Voie lactée une seule fois, à l'ouverture, dans une texture : nuages, traînées de poussière, puis des milliers d'étoiles dont l'éclat suit cette peinture. Par-dessus, un second champ d'étoiles est traversé par la caméra. La galaxie passe à droite, derrière l'enveloppe et l'astrolabe, puis tourne pendant l'acte IV pour passer derrière 2027. Une étoile filante traverse le haut de l'écran toutes les 18 à 40 secondes (`setupShootingStars`, dans `js/main.js`), sauf si le visiteur a demandé moins d'animations.
+- [Three.js](https://threejs.org) and [GSAP](https://gsap.com), which carry the letter from one act to the next.
+- [Instrument Serif](https://github.com/Instrument/instrument-serif) and [DM Mono](https://github.com/googlefonts/dm-mono), the two voices of the page.
+- Inspired by old star atlases, traditional mail and the cinema.
 
-Le ciel doit rester net : ne pas poser d'aplat semi-transparent sur les actes ni de grain clair sur la page, ils le voileraient. Le grain du papier est fait de points noirs, invisibles sur la nuit. Si les nuages deviennent plus lumineux (`light * 0.034`), revérifier le contraste des petits textes.
+## Buy me a coffee
 
-## Comportements à préserver
+Whether you use this project, have learned something from it, or just like it, please consider supporting it by buying me a coffee, so I can dedicate more time on open-source projects like this :)
 
-- « Recommencer » détruit les animations en cours et remet la page dans l'état d'une première visite : position, astrolabe, route, couleur, particules et lettres. Les noms, eux, restent : ils appartiennent au lien.
-- La lettre finale reste masquée aux technologies d'assistance pendant son animation ; le focus est déplacé vers elle une fois révélée. L'acte II reçoit le focus après l'ouverture du premier courrier.
-- Les scènes 3D de l'astrolabe et du millésime s'arrêtent hors écran et quand l'onglet est masqué ; le ciel de fond s'arrête quand l'onglet est masqué.
-- Les deux anneaux intérieurs de l'astrolabe se tournent à la souris ou au doigt ; un glissement vertical du doigt continue de faire défiler la page. Les quatre noms sont peints dans la 3D à partir du texte des boutons, et les boutons suivent les médaillons.
-- La résolution des scènes 3D est plafonnée, et le nombre d'étoiles et de particules réduit sur petit écran.
-- `prefers-reduced-motion` fige les mouvements décoratifs et présente directement les états essentiels.
-- Sans WebGL, l'instrument gravé en CSS et le titre « 2027 » remplacent les scènes 3D. Sans GSAP, le parcours reste complet, avec moins d'animations.
-- Les noms du lien sont affichés comme du texte, sans interprétation HTML, et coupés à 60 caractères.
-- Dans `index.html`, chaque ✳, ↗ ou ↘ est suivi de `&#xFE0E;`, qui demande le signe simple : sans lui, un téléphone peut dessiner un emoji coloré à la place.
-- Tout le parcours se fait au clavier : l'enveloppe cliquable n'est qu'un raccourci, le bouton reste la commande principale. Un lien d'évitement donne accès au contenu.
+<a href="https://www.buymeacoffee.com/GizMoDevOne" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" style="height: auto !important;width: auto !important;"></a>
 
-## Contrôles avant diffusion
+## Show your support
 
-Le parcours a été contrôlé dans Chrome sur ordinateur et sur téléphone simulé : ouverture, voyage, quatre souhaits, 2027, dernière lettre, partage, redémarrage, clavier, animations réduites, absence de WebGL et absence de GSAP. Restent à essayer Firefox, Safari et un vrai téléphone :
+Please ⭐️ this repository if this project helped you!
 
-1. ouvrir la page avec `?to=Camille&from=Thomas` ;
-2. ouvrir le courrier initial et vérifier le passage vers la carte ;
-3. parcourir les trois étapes de la route ;
-4. choisir un souhait et vérifier qu'il se retrouve dans 2027 et dans la lettre ;
-5. ouvrir la dernière lettre, la partager, copier son lien puis recommencer ;
-6. écouter l'ambiance sonore après activation du bouton « Son » ;
-7. vérifier qu'aucun contenu ne déborde en largeur sur le téléphone.
+## License
 
-## Publication
+The libraries and typefaces included in this repository keep their own licenses:
 
-Adresse prévue : `https://example.com/2027/`. Y déposer `index.html`, `views.php` et les dossiers `assets/`, `css/` et `js/`, rien d'autre : le dossier caché `.git` contient tout l'historique du projet et ne doit pas être en ligne.
+- Three.js: [MIT](https://github.com/mrdoob/three.js/blob/r170/LICENSE)
+- GSAP and ScrollTrigger: [GreenSock standard license](https://gsap.com/standard-license)
+- Instrument Serif and DM Mono: SIL Open Font License 1.1, copies in `assets/fonts/`
 
-Le projet est statique, compteur de visites mis à part : il peut être publié tel quel sur GitHub Pages, Netlify, Vercel ou tout hébergement de fichiers statiques. Utiliser une URL HTTPS pour bénéficier du partage natif et de l'accès au presse-papiers sur les navigateurs qui l'exigent.
+---
 
-### Aperçu du lien dans les messageries
-
-Le titre, la phrase et l'image affichés quand on envoie le lien se trouvent dans les balises `og:` en tête de `index.html` ; l'image est `assets/images/share.jpg` (1200 × 630). `og:image` contient l'adresse complète du site, sans laquelle beaucoup de messageries n'affichent pas l'image : la changer si la page déménage. Ne pas ajouter `og:url` ni de lien canonique : ils désigneraient la page sans les noms du destinataire et de l'expéditeur.
+Happy New Year!
