@@ -56,7 +56,7 @@ An interactive New Year greeting told in five acts: a sealed letter crosses the 
 * **A night sky that never repeats:** a Milky Way painted once at start-up, two fields of stars, and a shooting star every now and then.
 * **Generated sound:** wind, chords, chimes, cracking wax, folding paper, a burst and a great bell, all synthesized in real time. Each act has its own mood, and nothing plays before you ask for it.
 * **Postal tracking:** the status at the top of the page follows the letter from *Service en orbite* to *Arrivé à destination* (hidden on phones, where there is no room for it).
-* **Sharing:** native share sheet where the browser offers one, a copy button everywhere else, and a preview card for messaging apps.
+* **Sharing:** native share sheet where the browser offers one, a copy button everywhere else, and a preview card for messaging apps (its image needs [your own address](#deployment)).
 * **Discreet visit counter:** a single number in the footer, no cookie, nothing stored about the visitor. Optional, and the only part that needs PHP.
 * **Accessible by design:** the whole journey works with the keyboard, the focus follows the story, and `prefers-reduced-motion` goes straight to the still images.
 * **Nothing breaks the story:** without WebGL, an engraved astrolabe and typographic titles take over; without GSAP, the journey stays complete with fewer animations.
@@ -207,7 +207,13 @@ Upload `index.html`, `views.php` and the `assets/`, `css/` and `js/` folders to 
 
 * **Static hosts** (GitHub Pages, Netlify, Vercel): everything works except the counter, which stays hidden without PHP.
 * **Visit counter:** `views.php` creates `views.txt` on the first visit, so the folder must be writable. Never upload your local `views.txt`: it would replace the real total.
-* **Link preview:** the `og:` tags in the head of `index.html` hold the title, the sentence and the image shown by messaging apps. `og:image` needs the full address of the site: change it if you host the page elsewhere.
+* **Link preview:** the `og:` tags in the head of `index.html` hold the title, the sentence and the image shown by messaging apps. The image needs the full address of your site, so its tags are switched off by default. To show it, open `index.html`, replace `https://example.com/2027/` with your own address in `og:image`, and take the block out of its comment:
+
+    ```html
+    <meta property="og:image" content="https://your-site.com/your-folder/assets/images/share.jpg">
+    ```
+
+    Without this step, the preview shows the title and the sentence only.
 
 ## Contributing
 
