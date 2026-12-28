@@ -89,6 +89,7 @@ Les sons sont générés en temps réel avec la Web Audio API ; aucun fichier au
 - « Recommencer » détruit les animations en cours et remet la page dans l'état d'une première visite : position, astrolabe, route, couleur, particules et lettres. Les noms, eux, restent : ils appartiennent au lien.
 - La lettre finale reste masquée aux technologies d'assistance pendant son animation ; le focus est déplacé vers elle une fois révélée. L'acte II reçoit le focus après l'ouverture du premier courrier.
 - Les scènes 3D de l'astrolabe et du millésime s'arrêtent hors écran et quand l'onglet est masqué ; le ciel de fond s'arrête quand l'onglet est masqué.
+- Les deux anneaux intérieurs de l'astrolabe se tournent à la souris ou au doigt ; un glissement vertical du doigt continue de faire défiler la page. Les quatre noms sont peints dans la 3D à partir du texte des boutons, et les boutons suivent les médaillons.
 - La résolution des scènes 3D est plafonnée, et le nombre d'étoiles et de particules réduit sur petit écran.
 - `prefers-reduced-motion` fige les mouvements décoratifs et présente directement les états essentiels.
 - Sans WebGL, l'instrument gravé en CSS et le titre « 2027 » remplacent les scènes 3D. Sans GSAP, le parcours reste complet, avec moins d'animations.

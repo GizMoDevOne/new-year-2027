@@ -544,7 +544,12 @@ main { position: relative; z-index: 2; }
   width: 100%;
   aspect-ratio: 1;
   isolation: isolate;
+  touch-action: pan-y pinch-zoom; /* the page still scrolls under a finger that turns a ring */
+  -webkit-user-select: none;
+  user-select: none;
 }
+.astrolabe.is-over-ring { cursor: grab; }
+.astrolabe.is-turning, .is-turning .wish-point { cursor: grabbing; }
 #astrolabe-canvas { position: absolute; inset: 0; display: none; width: 100%; height: 100%; pointer-events: none; }
 .is-3d #astrolabe-canvas { display: block; opacity: 0; transition: opacity .5s ease; }
 .is-ready #astrolabe-canvas { opacity: 1; }
@@ -588,7 +593,8 @@ main { position: relative; z-index: 2; }
 .wish-point:hover .wish-point__label, .wish-point[aria-pressed="true"] .wish-point__label { color: #fff6e4; }
 .is-3d .wish-point { border-color: transparent; background: none; }
 .is-3d .wish-point__star { visibility: hidden; transform: none; }
-.is-apart .wish-point__label { opacity: 0; }
+/* Once the instrument is there, the name is painted on its enamel. */
+.is-ready .wish-point__label, .is-apart .wish-point__label { opacity: 0; }
 .astrolabe .wish-point:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
 
 .astrolabe-readout { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 14px; margin-top: 8px; padding: 13px 4px 0; border-top: 1px solid rgba(185,154,101,.24); color: var(--soft); font-size: var(--label); letter-spacing: .08em; }

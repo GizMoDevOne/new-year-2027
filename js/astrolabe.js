@@ -172,6 +172,19 @@ const engraveWords = (ctx, width, height, words, v, size) => {
   words.forEach((word, index) => ctx.fillText(word, ((index + 0.5) / words.length) * width, across(height, v)));
 };
 
+const paintName = (word, width, height) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.font = `400 ${Math.round(height * 0.68)}px "Instrument Serif", Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ctx.fillText(word, width / 2, height / 2);
+  return canvas;
+};
+
 // Azimuths clockwise. No 000: it would sit on the seam, under the first star.
 const engraveLimb = (ctx, width, height) => {
   engraveCircle(ctx, width, height, 0.94, 3);
@@ -242,8 +255,9 @@ function makeRoom(renderer) {
 /**
  * Act III: an armillary instrument in worn brass and blued steel. The graduated
  * limb holds the four stars; inside it a sliding index, two gimbals and a needle
- * move on their own and answer the choice of the visitor. The HTML buttons lie
- * on the medallions: type, focus and touch targets stay native.
+ * move on their own and answer the choice of the visitor, who can also turn both
+ * gimbals by hand. The names are painted on the medallions, and the HTML buttons
+ * follow these: keyboard, focus and touch targets stay native.
  *
  * `wishes` gives the azimuth in degrees and the colour of each star, by name.
  * `onAim(degrees, locked)` follows the needle, for the azimuth on the readout.
@@ -354,7 +368,9 @@ export function createAstrolabe({ wishes, onAim }) {
 
   // Each gimbal turns on two pins held by the ring around it. The first axis is
   // a diagonal, clear of the four stars; the second is square to it.
-  const makeGimbal = (parent, axis, band, [from, to]) => {
+  const makeGimbal = (parent, axis, band, [innerEdge, outerEdge], reach) => {
+    const from = outerEdge;
+    const to = reach;
     const mount = new THREE.Group();
     mount.rotation.z = axis;
     const pivot = new THREE.Group();
@@ -370,10 +386,15 @@ export function createAstrolabe({ wishes, onAim }) {
       knob.position.x = side * from;
       mount.add(mesh, knob);
     });
-    return { mount, pivot };
+    // Never drawn: a thicker ring for the pointer to catch, even seen edge on.
+    const radius = (innerEdge + outerEdge) / 2;
+    const grip = new THREE.Mesh(new THREE.TorusGeometry(radius, (outerEdge - innerEdge) / 2 + 0.05, 6, 48));
+    grip.visible = false;
+    pivot.add(grip);
+    return { mount, pivot, grip, radius, metal: band.material, shine: 1 };
   };
-  const middle = makeGimbal(instrument, Math.PI / 4, addBand(MIDDLE, 0.1, 'steel', 4096, engraveMonths), [MIDDLE[1], LIMB[0]]);
-  const inner = makeGimbal(middle.pivot, Math.PI / 2, addBand(INNER, 0.08, 'brass', 2048, engraveHours), [INNER[1], MIDDLE[0]]);
+  const middle = makeGimbal(instrument, Math.PI / 4, addBand(MIDDLE, 0.1, 'steel', 4096, engraveMonths), MIDDLE, LIMB[0]);
+  const inner = makeGimbal(middle.pivot, Math.PI / 2, addBand(INNER, 0.08, 'brass', 2048, engraveHours), INNER, MIDDLE[0]);
 
   // The inner ring carries thorns, as on the rete of an old astrolabe: each one
   // points at a bright star, hence their uneven spacing.
@@ -404,9 +425,32 @@ export function createAstrolabe({ wishes, onAim }) {
 
   // Four medallions of midnight enamel, one star each, in its own colour.
   const enamelRadius = 1.6;
+  const enamelSink = Math.cos(Math.asin(0.45 / enamelRadius)) * enamelRadius;
   const enamel = new THREE.SphereGeometry(enamelRadius, 48, 10, 0, FULL_TURN, 0, Math.asin(0.45 / enamelRadius))
     .rotateX(Math.PI / 2)
-    .translate(0, 0, -Math.cos(Math.asin(0.45 / enamelRadius)) * enamelRadius);
+    .translate(0, 0, -enamelSink);
+  // The name is fired on the enamel: its sheet takes the curve of the dome.
+  const nameSheet = new THREE.PlaneGeometry(0.76, 0.28, 16, 6).translate(0, -0.235, 0);
+  const sheet = nameSheet.getAttribute('position');
+  for (let point = 0; point < sheet.count; point += 1) {
+    const reach = Math.hypot(sheet.getX(point), sheet.getY(point));
+    sheet.setZ(point, Math.sqrt(enamelRadius ** 2 - reach ** 2) - enamelSink + 0.006);
+  }
+  nameSheet.computeVertexNormals();
+  const makeName = (word) => {
+    const map = makeTexture(THREE.SRGBColorSpace);
+    // Painted at the size it is seen on a sharp screen: smaller copies would blur it.
+    map.generateMipmaps = false;
+    map.minFilter = THREE.LinearFilter;
+    chores.push(() => {
+      map.image = paintName(word, 152, 56);
+      map.needsUpdate = true;
+      renderer.initTexture(map);
+    });
+    return new THREE.Mesh(nameSheet, new THREE.MeshStandardMaterial({
+      map, transparent: true, color: '#f3ead6', emissive: '#f3ead6', emissiveIntensity: 0.4, metalness: 0.3, roughness: 0.45
+    }));
+  };
   const bezelMetal = makeMetal(1);
   paintLater(bezelMetal, 'brass', [0.42, MEDALLION], 1024);
   const bezel = makeBand([0.42, MEDALLION], 0.12);
@@ -423,9 +467,12 @@ export function createAstrolabe({ wishes, onAim }) {
       color, emissive: color, emissiveIntensity: 0, metalness: 0.55, roughness: 0.4
     }));
     star.position.set(0, 0.09, 0.08);
-    group.add(new THREE.Mesh(bezel, bezelMetal), glass, star);
+    const button = host.querySelector(`[data-wish="${key}"]`);
+    const name = makeName(button.textContent);
+    name.position.z = glass.position.z;
+    group.add(new THREE.Mesh(bezel, bezelMetal), glass, star, name);
     limb.add(group);
-    return { key, azimuth, color, pose: POSES[rank], group, glass, star, glow: 0 };
+    return { key, azimuth, color, pose: POSES[rank], group, glass, star, name, button, rest: group.position.clone().multiplyScalar(DISTANCE / (DISTANCE - group.position.z)), glow: 0 };
   });
 
   // Angles in radians. The needle is under-damped: it overshoots and hesitates
@@ -433,10 +480,16 @@ export function createAstrolabe({ wishes, onAim }) {
   const parts = {
     needle: { angle: -0.8, speed: 0, target: -0.8, stiffness: 20, damping: 3.4 },
     slider: { angle: 0.8, speed: 0, target: 0.8, stiffness: 7, damping: 4.4 },
-    middle: { angle: WAITING_POSE[0], speed: 0, target: WAITING_POSE[0], stiffness: 5, damping: 2.7 },
-    inner: { angle: WAITING_POSE[1], speed: 0, target: WAITING_POSE[1], stiffness: 6.5, damping: 2.6 }
+    // `moved` is what the hand of the visitor added to the course of the ring.
+    middle: { angle: WAITING_POSE[0], speed: 0, target: WAITING_POSE[0], stiffness: 5, damping: 2.7, moved: 0 },
+    inner: { angle: WAITING_POSE[1], speed: 0, target: WAITING_POSE[1], stiffness: 6.5, damping: 2.6, moved: 0 }
   };
+  const rings = [{ ...middle, part: parts.middle }, { ...inner, part: parts.inner }];
   const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
+  const travel = new THREE.Vector2(); // of the pointer since its last move, in pixels
+  const lastSeen = new THREE.Vector2();
+  let hoveredRing = null;
+  let grab = null;
   let selectedKey = null;
   let hoveredKey = null;
   let litKey = null;
@@ -454,6 +507,7 @@ export function createAstrolabe({ wishes, onAim }) {
 
   const settle = (part) => { part.angle = part.target; part.speed = 0; };
   const swing = (part, delta) => {
+    if (part === grab?.ring.part) return;
     part.speed += ((part.target - part.angle) * part.stiffness - part.speed * part.damping) * delta;
     part.angle += part.speed * delta;
   };
@@ -464,8 +518,8 @@ export function createAstrolabe({ wishes, onAim }) {
       // Nothing chosen yet: the needle looks for its north, never on a star.
       parts.needle.target = -0.8 + Math.sin(elapsed * 0.43) * 0.42 + Math.sin(elapsed * 0.97) * 0.13;
       parts.slider.target = 0.8 + elapsed * 0.03;
-      parts.inner.target = WAITING_POSE[1] + elapsed * 0.16;
-      parts.middle.target = WAITING_POSE[0] + Math.sin(elapsed * 0.3) * 0.2;
+      parts.inner.target = WAITING_POSE[1] + elapsed * 0.16 + parts.inner.moved;
+      parts.middle.target = WAITING_POSE[0] + Math.sin(elapsed * 0.3) * 0.2 + parts.middle.moved;
     }
     const slices = Math.max(1, Math.ceil(delta * 120));
     for (let slice = 0; slice < slices; slice += 1) Object.values(parts).forEach((part) => swing(part, delta / slices));
@@ -490,6 +544,11 @@ export function createAstrolabe({ wishes, onAim }) {
       station.star.material.emissiveIntensity = station.glow * 0.8;
       station.glass.material.emissiveIntensity = station.key === selectedKey ? station.glow * 0.045 : 0;
       station.star.visible = !starsAway;
+      station.name.material.emissiveIntensity = 0.34 + Math.min(1, station.glow) * 0.3;
+    });
+    rings.forEach((ring) => {
+      ring.shine += ((ring === (grab?.ring ?? hoveredRing) ? 1.4 : 1) - ring.shine) * ease;
+      ring.metal.color.setScalar(ring.shine);
     });
     // One lamp for four stars: it goes out before it moves to the next one.
     if (litKey !== selectedKey) {
@@ -526,6 +585,16 @@ export function createAstrolabe({ wishes, onAim }) {
     inner.pivot.rotation.x = facing(parts.inner);
   };
 
+  // The buttons stay on their medallions while the instrument leans or comes apart.
+  const spot = new THREE.Vector3();
+  const pinButtons = () => {
+    const pixels = size / VIEW / 2;
+    stations.forEach(({ group, rest, button }) => {
+      group.getWorldPosition(spot).project(camera);
+      button.style.translate = `${((spot.x * VIEW - rest.x) * pixels).toFixed(1)}px ${((rest.y - spot.y * VIEW) * pixels).toFixed(1)}px`;
+    });
+  };
+
   // Last, because it is the only long one: a third of a second on a first visit.
   chores.push(() => {
     room = makeRoom(renderer);
@@ -539,6 +608,7 @@ export function createAstrolabe({ wishes, onAim }) {
     reportAim();
     pose();
     renderer.render(scene, camera);
+    pinButtons();
   };
   const loop = () => {
     if (!running) return;
@@ -575,16 +645,108 @@ export function createAstrolabe({ wishes, onAim }) {
     start();
   };
 
-  const onPointerMove = (event) => {
-    const { left, top, width, height } = host.getBoundingClientRect();
-    pointer.targetX = ((event.clientX - left) / width - 0.5) * 0.3;
-    pointer.targetY = ((event.clientY - top) / height - 0.5) * 0.24;
+  const raycaster = new THREE.Raycaster();
+  const aim = new THREE.Vector2();
+  const axis = new THREE.Vector3();
+  const point = new THREE.Vector3();
+  const hover = (ring) => {
+    hoveredRing = ring;
+    host.classList.toggle('is-over-ring', Boolean(ring));
   };
-  const onPointerLeave = () => { pointer.targetX = 0; pointer.targetY = 0; };
-  if (finePointer && !reducedMotion) {
-    host.addEventListener('pointermove', onPointerMove, { passive: true });
-    host.addEventListener('pointerleave', onPointerLeave, { passive: true });
-  }
+  // The ring under the pointer, and where it is touched. None under a medallion,
+  // nor while the instrument is in pieces.
+  const findRing = (event) => {
+    if (!ready || apart > 0.06 || event.target.closest('button')) return null;
+    const { left, top, width, height } = host.getBoundingClientRect();
+    aim.set((event.clientX - left) / width * 2 - 1, 1 - (event.clientY - top) / height * 2);
+    raycaster.setFromCamera(aim, camera);
+    const [hit] = raycaster.intersectObjects(rings.map(({ grip }) => grip), false);
+    return hit ? { ring: rings.find(({ grip }) => grip === hit.object), touched: hit.point } : null;
+  };
+  // How far a ring turns when the point held by the pointer follows it on screen.
+  // Seen face on, no point can follow: the ring then turns like a ball would.
+  const turnBy = ({ mount, radius }, { x, y, z }, side) => {
+    axis.setFromMatrixColumn(mount.matrixWorld, 0).normalize();
+    const depth = side * Math.max(Math.abs(z), radius * 0.7);
+    const alongX = axis.y * depth - axis.z * y;
+    const alongY = axis.z * x - axis.x * depth;
+    const unit = 2 * VIEW / size;
+    return (travel.x * alongX - travel.y * alongY) * unit / (alongX ** 2 + alongY ** 2);
+  };
+  const turnGrabbed = (event) => {
+    const { ring, held, side } = grab;
+    const angle = turnBy(ring, ring.pivot.localToWorld(point.copy(held)), side);
+    const seconds = Math.max(event.timeStamp - grab.time, 4) / 1000;
+    ring.part.angle += angle;
+    grab.speed += (angle / seconds - grab.speed) * 0.35;
+    grab.time = event.timeStamp;
+    start();
+  };
+  const letGo = (event) => {
+    if (!grab) return;
+    const { part } = grab.ring;
+    // A ring held still before it is let go stays there; thrown, it runs on.
+    const thrown = !reducedMotion && event?.type === 'pointerup' && event.timeStamp - grab.time < 80;
+    part.speed = thrown ? Math.min(9, Math.max(-9, grab.speed)) : 0;
+    const landing = part.angle + part.speed * part.damping / part.stiffness;
+    part.moved += landing - part.target;
+    part.target = landing;
+    grab = null;
+    host.classList.remove('is-turning');
+    start();
+  };
+  const onPointerDown = (event) => {
+    if (event.button !== 0 || grab) return;
+    const found = findRing(event);
+    if (!found) return;
+    const { ring, touched } = found;
+    lastSeen.set(event.clientX, event.clientY);
+    grab = { ring, held: ring.pivot.worldToLocal(touched.clone()), side: touched.z < 0 ? -1 : 1, id: event.pointerId, speed: 0, time: event.timeStamp };
+    host.setPointerCapture(event.pointerId);
+    host.classList.add('is-turning');
+    start();
+  };
+  const onPointerMove = (event) => {
+    if (finePointer && !reducedMotion) {
+      const { left, top, width, height } = host.getBoundingClientRect();
+      pointer.targetX = ((event.clientX - left) / width - 0.5) * 0.3;
+      pointer.targetY = ((event.clientY - top) / height - 0.5) * 0.24;
+    }
+    if (grab && event.pointerId !== grab.id) return;
+    travel.set(event.clientX, event.clientY).sub(lastSeen);
+    lastSeen.set(event.clientX, event.clientY);
+    if (grab) {
+      turnGrabbed(event);
+      return;
+    }
+    if (event.pointerType !== 'mouse') return;
+    const found = findRing(event);
+    if ((found?.ring ?? null) !== hoveredRing) {
+      hover(found?.ring ?? null);
+      start();
+    }
+    // Brushed by the pointer, a ring sways a little, then comes back. A long jump is
+    // the pointer coming back from elsewhere.
+    if (found && !reducedMotion && travel.length() < 80) {
+      const { part } = found.ring;
+      const push = turnBy(found.ring, found.touched, found.touched.z < 0 ? -1 : 1) * 1.5;
+      part.speed = Math.min(2.4, Math.max(-2.4, part.speed + push));
+    }
+  };
+  const onPointerLeave = () => {
+    pointer.targetX = 0;
+    pointer.targetY = 0;
+    hover(null);
+    start();
+  };
+  const pointerEvents = {
+    pointerdown: onPointerDown,
+    pointermove: onPointerMove,
+    pointerleave: onPointerLeave,
+    pointerup: letGo,
+    lostpointercapture: letGo
+  };
+  Object.entries(pointerEvents).forEach(([type, listener]) => host.addEventListener(type, listener, { passive: true }));
 
   const whenIdle = window.requestIdleCallback ?? ((task) => window.setTimeout(task, 50));
   let preparing = false;
@@ -662,6 +824,9 @@ export function createAstrolabe({ wishes, onAim }) {
       hoveredKey = null;
       locked = true;
       elapsed = 0;
+      grab = null;
+      host.classList.remove('is-turning');
+      rings.forEach(({ part }) => { part.moved = 0; });
       // Whole turns are dropped so that nothing unwinds on screen.
       [[parts.needle, -0.8], [parts.slider, 0.8], [parts.middle, WAITING_POSE[0]], [parts.inner, WAITING_POSE[1]]]
         .forEach(([part, angle]) => {
@@ -680,8 +845,7 @@ export function createAstrolabe({ wishes, onAim }) {
       stop();
       observer.disconnect();
       resizeObserver.disconnect();
-      host.removeEventListener('pointermove', onPointerMove);
-      host.removeEventListener('pointerleave', onPointerLeave);
+      Object.entries(pointerEvents).forEach(([type, listener]) => host.removeEventListener(type, listener));
       document.removeEventListener('visibilitychange', onVisibilityChange);
       scene.traverse((object) => {
         object.geometry?.dispose();
