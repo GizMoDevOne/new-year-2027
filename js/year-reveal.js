@@ -1,9 +1,10 @@
-import * as THREE from 'three';
-import { makeFacetedStar } from './astrolabe.js';
+import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { makeFacetedStar } from './astrolabe.js?v=2';
 
 const NOOP = {
   setProgress() {},
   setAccent() {},
+  setStill() {},
   reset() {},
   resize() {},
   dispose() {}
@@ -212,6 +213,8 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
   let born = false;
   let starsHere = true;
   let chosenStar = -1;
+  let still = false;
+  let drawn = ''; // the last image, in numbers
   let elapsed = 0;
   let rafId = 0;
   let visible = true;
@@ -378,6 +381,7 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
     const pixelRatio = Math.min(window.devicePixelRatio || 1, isSmall ? 2 : 1.5);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
+    drawn = '';
     uniforms.uPixelRatio.value = pixelRatio;
     orbitGroup.scale.setScalar(ringRadius);
     rebuildParticles();
@@ -392,6 +396,7 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
   const start = () => {
     if (running || disposed || !visible || document.hidden) return;
     running = true;
+    drawn = '';
     clock.getDelta();
     // Coming back from the last letter, or in again from the top: show the
     // state the visitor expects instead of replaying what happened off screen.
@@ -515,11 +520,12 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
     const delta = Math.min(clock.getDelta(), 0.1);
     advance(delta);
     const p = easedProgress;
-    if (!reducedMotion) {
+    const resting = reducedMotion || still;
+    if (!resting) {
       elapsed += delta;
       uniforms.uOrbit.value += delta * 0.022;
-      if (delta && width) stirDust(delta);
     }
+    if (!reducedMotion && delta && width) stirDust(delta);
     uniforms.uProgress.value = p;
     uniforms.uTime.value = elapsed;
     if (born !== p >= BORN) {
@@ -553,8 +559,14 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
     waveMaterial.opacity = 0.6 * (1 - spread) ** 1.5;
     waveMaterial.color.copy(accent).lerp(brassTint, 0.35);
 
+    // At rest, drawn again only when the scroll, the wish or the pointer changed it.
+    const image = [p, elapsed, accent.getHex(), chosenStar, starsHere, points?.geometry.id, grains?.push.version].join();
+    if (resting && image === drawn) return;
+    drawn = image;
     renderer.render(scene, camera);
   };
+  const onContextRestored = () => { drawn = ''; };
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
 
   // Wait for the editorial font so the particle mask matches the actual heading.
   const fontReady = document.fonts?.load
@@ -603,6 +615,8 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
         size: starRadius * 2 * starScale(index) * zoom
       };
     },
+    // Holds the orbits and the shimmer of the dust, never the writing of the year.
+    setStill(value) { still = value; },
     // False while the stars are still on their way from the astrolabe.
     setStarsHere(here) {
       starsHere = here;
@@ -620,6 +634,7 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
       window.cancelAnimationFrame(rafId);
       stop();
       listening.abort();
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       if (!resizeObserver) window.removeEventListener('resize', resize);
       observer?.disconnect();
       resizeObserver?.disconnect();

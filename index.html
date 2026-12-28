@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" class="is-plain">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -31,24 +31,22 @@
   <link rel="preload" href="./assets/fonts/instrument-serif-regular-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/instrument-serif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/dm-mono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./css/style.css">
+  <!-- After a change in one of these files, raise its number here and in the imports of
+       js/: browsers and hosts keep the old one for days. -->
+  <script src="./js/boot.js?v=2"></script>
+  <link rel="stylesheet" href="./css/style.css?v=2">
   <script src="./js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="./js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "./js/vendor/three-0.170.0.module.min.js"
-      }
-    }
-  </script>
-  <!-- Asked for at once instead of one import after the other. They must stay below
-       the import map, which older browsers ignore once a module is on its way. -->
+  <!-- Asked for at once instead of one import after the other. Written exactly as in
+       the imports, or they would be loaded twice. -->
   <link rel="modulepreload" href="./js/vendor/three-0.170.0.module.min.js">
-  <link rel="modulepreload" href="./js/scene.js">
-  <link rel="modulepreload" href="./js/astrolabe.js">
-  <link rel="modulepreload" href="./js/audio.js">
-  <link rel="modulepreload" href="./js/year-reveal.js">
-  <script type="module" src="./js/main.js"></script>
+  <link rel="modulepreload" href="./js/scene.js?v=2">
+  <link rel="modulepreload" href="./js/constellation.js?v=2">
+  <link rel="modulepreload" href="./js/astrolabe.js?v=2">
+  <link rel="modulepreload" href="./js/audio.js?v=2">
+  <link rel="modulepreload" href="./js/year-reveal.js?v=2">
+  <link rel="modulepreload" href="./js/farewell.js?v=2">
+  <script type="module" src="./js/main.js?v=2"></script>
 </head>
 <body>
   <!-- &#xFE0E; after a star or an arrow asks for the plain sign: phones may draw a
@@ -67,9 +65,13 @@
     </a>
     <div class="topbar__right">
       <span class="dispatch-status"><i></i> <span id="dispatch-status">SERVICE EN ORBITE</span></span>
-      <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="false" aria-label="Activer l’ambiance sonore">
+      <button class="motion-toggle" id="motion-toggle" type="button" aria-label="Pause des animations">
+        <span class="motion-toggle__icon" aria-hidden="true"></span>
+        <span class="motion-toggle__label">PAUSE</span>
+      </button>
+      <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="false">
         <span class="sound-toggle__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="sound-toggle__label">SON OFF</span>
+        <span class="sound-toggle__label">SON <span id="sound-state" aria-hidden="true">OFF</span></span>
       </button>
     </div>
   </header>
@@ -98,6 +100,7 @@
             <span class="text-link__icon" aria-hidden="true">↗&#xFE0E;</span>
             <span>Retirer mon courrier</span>
           </button>
+          <a class="text-link plain-link" href="#final-letter">Lire ma lettre</a>
           <div class="hero__bottomline">
             <span>DESTINATION&nbsp;: NOUVELLE ANNÉE</span>
             <span>LECTURE&nbsp;: 02 MIN</span>
@@ -363,7 +366,7 @@
           </div>
         </div>
 
-        <article class="final-letter" id="final-letter" aria-hidden="true" tabindex="-1" hidden>
+        <article class="final-letter" id="final-letter" tabindex="-1" hidden>
           <div class="final-letter__header"><span class="final-letter__logo">✳&#xFE0E;</span><span>OBSERVATOIRE POSTAL<br>DE LA VOIE LACTÉE</span><span class="final-letter__stamp">2027<br><small>PRIORITÉ</small></span></div>
           <div class="final-letter__rule"></div>
           <p class="final-letter__to">À L’ATTENTION DE <strong id="recipient-name">TOI</strong>,</p>
@@ -396,6 +399,7 @@
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <p class="unseen" id="announcer" role="status"></p>
   <footer class="site-footer"><span>POSTE CÉLESTE <span class="site-footer__views" id="view-count" title="Nombre de visites" hidden></span></span><span>2027</span></footer>
 </body>
 </html>

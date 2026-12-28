@@ -135,13 +135,16 @@ export function setupFarewell({ cosmos, audio, reducedMotion, readName, readColo
 
     timeline = gsap.timeline({ defaults: { ease: 'power2.inOut' }, onComplete: () => { timeline = null; } });
     timeline
-      .to([...frame, ...legend], { autoAlpha: 0, duration: 0.3, ease: 'power1.out' }, 0)
+      // Opacity alone for the button that was just pressed: it keeps the focus until
+      // the title takes it.
+      .to(frame, { opacity: 0, duration: 0.3, ease: 'power1.out' }, 0)
+      .to(legend, { autoAlpha: 0, duration: 0.3, ease: 'power1.out' }, 0)
       .add(() => {
         openSky();
         article.style.removeProperty('visibility');
         // Not hidden, or it would lose the focus it has just received.
         gsap.set(title, { opacity: 0 });
-        gsap.set(frame, { clearProps: 'opacity,visibility' });
+        gsap.set(frame, { clearProps: 'opacity' });
         if (stars) stars.start = { x: 0, y: window.innerHeight * -0.03 };
       }, 0.32)
 

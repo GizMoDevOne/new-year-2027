@@ -1,8 +1,11 @@
-import { createCosmos } from './scene.js';
-import { createAstrolabe } from './astrolabe.js';
-import { createAudio } from './audio.js';
-import { createYearReveal } from './year-reveal.js';
-import { setupFarewell } from './farewell.js';
+import { createCosmos } from './scene.js?v=2';
+import { createAstrolabe } from './astrolabe.js?v=2';
+import { createAudio } from './audio.js?v=2';
+import { createYearReveal } from './year-reveal.js?v=2';
+import { setupFarewell } from './farewell.js?v=2';
+
+// Read by js/boot.js: every module has been found and understood.
+document.documentElement.classList.add('is-live');
 
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
@@ -18,15 +21,16 @@ const WISHES = {
 };
 const WISH_ORDER = Object.keys(WISHES);
 
-// What the link and the visitor decide. Only readLink() and chooseWish() write
-// here; the rest of the page reads it. Without a wish, every scene keeps the
-// light it was drawn with.
+// What the link and the visitor decide. Only readLink(), chooseWish() and
+// setupMotion() write here; the rest of the page reads it. Without a wish, every
+// scene keeps the light it was drawn with.
 const ANYONE = 'toi';
 const appState = {
   recipient: ANYONE,
   sender: 'Quelqu’un qui pense à toi',
   selectedWish: null,
-  wishColor: null
+  wishColor: null,
+  still: false
 };
 
 // Without the marks that would break a line or reverse the text around the name.
@@ -52,6 +56,11 @@ function showToast(message) {
     toast.classList.remove('is-visible');
     showToast.timeoutId = window.setTimeout(() => { toast.textContent = ''; }, 300);
   }, 4000);
+}
+
+// For those who listen to the page while an animation plays.
+function say(message) {
+  $('#announcer').textContent = message;
 }
 
 // index.html holds the texts of a letter nobody has touched: they are read once,
@@ -128,21 +137,34 @@ function glideTo(section, { edge, duration }) {
 
 function setupAudio(audio) {
   const button = $('#sound-toggle');
-  const label = $('.sound-toggle__label', button);
   if (!audio.isSupported()) {
     button.disabled = true;
     button.title = 'La lecture audio n’est pas prise en charge par ce navigateur.';
-    button.setAttribute('aria-label', 'Audio indisponible dans ce navigateur');
-    label.textContent = 'AUDIO N/A';
+    $('.sound-toggle__label', button).textContent = 'AUDIO N/A';
     return;
   }
 
   button.addEventListener('click', () => {
     const enabled = audio.toggle();
     button.setAttribute('aria-pressed', String(enabled));
-    button.setAttribute('aria-label', enabled ? 'Désactiver l’ambiance sonore' : 'Activer l’ambiance sonore');
-    label.textContent = enabled ? 'SON ON' : 'SON OFF';
+    $('#sound-state').textContent = enabled ? 'ON' : 'OFF';
     if (enabled) audio.dispatch();
+  });
+}
+
+// Stops everything that moves by itself. What the visitor sets off, by scrolling or
+// opening a letter, still plays.
+function setupMotion(scenes, reducedMotion) {
+  const button = $('#motion-toggle');
+  button.hidden = reducedMotion;
+  button.addEventListener('click', () => {
+    const still = !appState.still;
+    appState.still = still;
+    document.documentElement.classList.toggle('is-still', still);
+    window.gsap?.getById('float')?.paused(still);
+    scenes.forEach((scene) => scene.setStill(still));
+    $('.motion-toggle__label', button).textContent = still ? 'REPRENDRE' : 'PAUSE';
+    button.setAttribute('aria-label', still ? 'Reprendre les animations' : 'Pause des animations');
   });
 }
 
@@ -162,7 +184,7 @@ function followActs(audio) {
 }
 
 function floatEnvelope() {
-  gsap.to('.envelope-wrap', { y: -7, duration: 4.6, repeat: -1, yoyo: true, ease: 'sine.inOut', overwrite: true });
+  gsap.to('.envelope-wrap', { id: 'float', paused: appState.still, y: -7, duration: 4.6, repeat: -1, yoyo: true, ease: 'sine.inOut', overwrite: true });
 }
 
 // Moving towards a sheet of paper at a steady pace: its size grows as one over
@@ -307,9 +329,9 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
       dispatchTimeline.kill();
       dispatchTimeline = null;
     }
-    button.disabled = false;
     button.removeAttribute('aria-disabled');
     resetLabel();
+    say('');
     stage.classList.remove('is-dispatching');
     document.body.classList.remove('is-in-flight');
     wrap.classList.remove('is-open');
@@ -366,9 +388,10 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
   button.addEventListener('click', () => {
     if (launched) return;
     launched = true;
-    button.disabled = true;
+    // Not `disabled`: the keyboard would lose its place until the letter has arrived.
     button.setAttribute('aria-disabled', 'true');
     buttonLabel.textContent = 'COURRIER EN DISTRIBUTION';
+    say('Ton courrier est en route.');
     stage.classList.add('is-dispatching');
     document.body.classList.add('is-in-flight');
     status.textContent = 'COURRIER EN ROUTE';
@@ -434,7 +457,7 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
           dive.y = 34 + (window.innerHeight / 2 - y) / ratio;
         }, 'crossing')
         .fromTo('#star-rim', { backgroundColor: '#a84f43' }, { backgroundColor: '#ffe0a6', duration: 0.5, ease: 'sine.inOut' }, 'crossing')
-        .to('.hero__copy > *', { x: -70, autoAlpha: 0, duration: 0.8, stagger: 0.03, ease: 'power2.in' }, 'crossing+=0.1')
+        .to('.hero__copy > *', { x: -70, opacity: 0, duration: 0.8, stagger: 0.03, ease: 'power2.in' }, 'crossing+=0.1')
         .to(wrap, { x: () => dive.x, y: () => dive.y, duration: 1.45, ease: 'power2.inOut' }, 'crossing+=0.3')
         .to(wrap, { scale: DIVE_SCALE, duration: 1.7, ease: approach }, 'crossing+=0.3')
         .to(state, { turn: Math.PI / 8, duration: 1.7, ease: 'power2.in' }, 'crossing+=0.3')
@@ -619,22 +642,24 @@ function setupFinalLetter(audio, reducedMotion) {
   button.addEventListener('click', () => {
     if (opened) return;
     opened = true;
-    button.disabled = true;
+    button.setAttribute('aria-disabled', 'true');
     button.setAttribute('aria-expanded', 'true');
     buttonLabel.textContent = 'LETTRE DÉPLOYÉE';
+    say('Ta lettre s’ouvre.');
 
     // The letter takes the place of the envelope, so it opens where the visitor
-    // is looking instead of below an empty stage.
+    // is looking instead of below an empty stage. The focus follows at once: the
+    // button leaves with the envelope.
     const swapEnvelopeForLetter = () => {
       arrival.hidden = true;
       article.hidden = false;
+      article.focus({ preventScroll: true });
       $('.finale__meta').scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
     };
 
     const finish = () => {
-      article.setAttribute('aria-hidden', 'false');
+      say('');
       audio.finish();
-      article.focus({ preventScroll: true });
       if (window.ScrollTrigger) ScrollTrigger.refresh();
     };
 
@@ -650,7 +675,7 @@ function setupFinalLetter(audio, reducedMotion) {
 
     gsap.set(article, {
       y: 44,
-      autoAlpha: 0,
+      opacity: 0,
       rotate: -0.25,
       clipPath: 'inset(0 0 96% 0)',
       transformOrigin: '50% 0%'
@@ -668,11 +693,11 @@ function setupFinalLetter(audio, reducedMotion) {
       .to(paper, { yPercent: -46, duration: 0.95, ease: 'power3.out' }, '-=0.1')
       .to(envelope, { y: -26, rotate: -2.6, scale: 0.97, autoAlpha: 0, duration: 0.7, ease: 'power2.in' }, '-=0.18')
       .to(caption, { autoAlpha: 0, duration: 0.24 }, '<')
-      .to(openRow, { y: -10, autoAlpha: 0, duration: 0.28, ease: 'power1.in' }, '<')
+      .to(openRow, { y: -10, opacity: 0, duration: 0.28, ease: 'power1.in' }, '<')
       .add(swapEnvelopeForLetter)
       .to(article, {
         y: 0,
-        autoAlpha: 1,
+        opacity: 1,
         clipPath: 'inset(0 0 0% 0)',
         duration: 1.08,
         ease: 'power3.out'
@@ -685,11 +710,10 @@ function setupFinalLetter(audio, reducedMotion) {
       openingTimeline.kill();
       openingTimeline = null;
     }
-    button.disabled = false;
+    button.removeAttribute('aria-disabled');
     button.setAttribute('aria-expanded', 'false');
     resetLabel();
     article.hidden = true;
-    article.setAttribute('aria-hidden', 'true');
     arrival.hidden = false;
     if (window.gsap) {
       gsap.set([
@@ -1082,7 +1106,7 @@ async function countVisit() {
 // Now and then a shooting star crosses the sky, seen and, with the sound on, heard.
 function setupShootingStars(cosmos, audio) {
   const pass = () => {
-    if (!document.hidden && !cosmos.farewell?.isPlaying()) {
+    if (!document.hidden && !appState.still && !cosmos.farewell?.isPlaying()) {
       const side = Math.random() < 0.5 ? -1 : 1;
       const length = 1.5 + Math.random() * 0.9;
       // The light is gone before its sound has died away.
@@ -1104,6 +1128,7 @@ function main() {
   showNames();
   setupAnchors(reducedMotion);
   setupAudio(audio);
+  setupMotion([cosmos, astrolabe, yearReveal], reducedMotion);
   followActs(audio);
   setupShootingStars(cosmos, audio);
   countVisit();

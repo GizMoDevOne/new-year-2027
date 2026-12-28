@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from './vendor/three-0.170.0.module.min.js';
 
 // What the last letter becomes: a comet, a burst, then a name written in stars.
 // Every distance is in CSS pixels from the centre of the screen, upwards.
@@ -539,10 +539,11 @@ export function createConstellation({ sparks, reducedMotion }) {
     erase() { text = null; },
     // `start` is where the letter turned into light, from the centre of the screen.
     start: { x: 0, y: 0 },
+    // Answers with a summary of the image: the same one twice means nothing moved.
     draw(elapsed, width, height, pixelRatio) {
       // Never shown before it is set: it would burn white, or show the last name.
       object.visible = Boolean(text && ready && text.box.clientWidth);
-      if (!object.visible) return;
+      if (!object.visible) return '';
       const { box, color } = text;
       const size = `${box.clientWidth}x${box.clientHeight}`;
       if (size !== drawnAt) {
@@ -574,6 +575,7 @@ export function createConstellation({ sparks, reducedMotion }) {
       burst.visible = after && clock < 4;
       tail.visible = flight > 0 && flight < 1.42;
       embers.visible = flight > 0 && !after;
+      return [size, x, y, clock, flight, light].join();
     },
     dispose() {
       [burst, lines, streaks, stars, tail, embers].forEach((mesh) => {

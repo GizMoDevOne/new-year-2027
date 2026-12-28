@@ -46,6 +46,16 @@
 }
 .skip-link:focus { transform: translateY(0); outline: 2px solid var(--gold); outline-offset: 3px; }
 #main-content:focus, .chapter:focus { outline: none; }
+/* For screen readers only. */
+.unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The page without js/main.js: the letter can be read, and nothing is left that would
+   not answer. js/boot.js sets the class. */
+html:not(.is-plain) .plain-link { display: none; }
+.is-plain :is(.launch-button, .motion-toggle, .sound-toggle, .selected-wish, .wish-point, .astrolabe-instruction, .astrolabe-readout, .finale__arrival, .finale__actions) { display: none; }
+.is-plain .final-letter[hidden] { display: block !important; scroll-margin-top: calc(var(--bar) + 20px); }
+.is-plain .voyage-log__more { grid-template-rows: 1fr; opacity: 1; }
+.is-plain .voyage__continue { visibility: visible; opacity: 1; }
 html { background: var(--night); }
 body {
   margin: 0;
@@ -74,7 +84,7 @@ a { text-decoration: none; }
    night untouched, where grey ones laid a veil over the stars. */
 .noise {
   position: fixed;
-  inset: -50%;
+  inset: 0;
   z-index: 10;
   pointer-events: none;
   opacity: .055;
@@ -124,8 +134,14 @@ body.is-in-flight .dispatch-status i { background: #d7bd85; box-shadow: 0 0 10px
 .topbar__right { display: flex; align-items: center; gap: clamp(18px, 3vw, 42px); }
 .dispatch-status { color: var(--faint); font-size: var(--label); letter-spacing: .1em; }
 .dispatch-status i { display: inline-block; width: 5px; height: 5px; margin-right: 8px; border-radius: 50%; background: #91ae8d; box-shadow: 0 0 10px rgba(145, 174, 141, .7); vertical-align: 1px; animation: pulse 2.2s ease-in-out infinite; }
-.sound-toggle { display: inline-flex; align-items: center; gap: 10px; padding: 8px 0 8px 12px; border: 0; border-left: 1px solid rgba(233,224,204,.16); background: none; color: var(--soft); font-size: var(--label); letter-spacing: .1em; }
-.sound-toggle:hover { color: var(--paper); }
+.sound-toggle, .motion-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 30px; padding: 8px 0 8px 12px; border: 0; border-left: 1px solid rgba(233,224,204,.16); background: none; color: var(--soft); font-size: var(--label); letter-spacing: .1em; }
+.sound-toggle:hover, .motion-toggle:hover { color: var(--paper); }
+/* Two bars, then a triangle: drawn with borders alone. */
+.motion-toggle__icon { width: 8px; height: 10px; border: solid var(--gold); border-width: 0 2px; }
+.is-still .motion-toggle__icon { border-width: 5px 0 5px 8px; border-color: transparent transparent transparent var(--gold); }
+/* The pause of the visitor. The scenes in 3D and the envelope are held by js/main.js. */
+.is-still *, .is-still *::before, .is-still *::after { animation: none !important; }
+.is-still .sound-toggle[aria-pressed="true"] .sound-toggle__bars i { height: 9px; }
 .sound-toggle__bars { height: 13px; display: flex; align-items: center; gap: 2px; }
 .sound-toggle__bars i { width: 2px; height: 4px; background: var(--gold); display: block; opacity: .75; }
 .sound-toggle[aria-pressed="true"] .sound-toggle__bars i { animation: sound-bars .7s ease-in-out infinite alternate; }
@@ -157,7 +173,7 @@ main { position: relative; z-index: 2; }
 .text-link:hover { gap: 22px; color: var(--gold-light); border-color: var(--gold-light); }
 .text-link__icon { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid rgba(185,154,101,.6); border-radius: 50%; color: var(--gold-light); font-size: 14px; transition: transform .3s ease, background .3s ease; }
 .text-link:hover .text-link__icon { transform: rotate(45deg); background: rgba(185,154,101,.12); }
-.text-link:focus-visible, .sound-toggle:focus-visible, .wish-point:focus-visible, .restart-button:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 6px; }
+.text-link:focus-visible, .sound-toggle:focus-visible, .motion-toggle:focus-visible, .wish-point:focus-visible, .restart-button:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 6px; }
 .text-link, .wish-point, .restart-button { scroll-margin-block: calc(var(--bar) + 40px) 60px; }
 .sound-toggle:disabled { opacity: .48; cursor: not-allowed; }
 /* The way to the next act: a small lamp that calls, like a lighthouse far away. */
@@ -316,7 +332,7 @@ main { position: relative; z-index: 2; }
 .final-letter::before { content: ''; position: absolute; inset: 0; opacity: .15; pointer-events: none; background-image: repeating-linear-gradient(0deg, rgba(72,63,45,.08) 0, rgba(72,63,45,.08) 1px, transparent 1px, transparent 4px); }
 .final-letter__header { position: relative; display: flex; align-items: center; gap: 12px; color: #5c594c; font-size: var(--label); letter-spacing: .08em; line-height: 1.7; }
 .final-letter__logo { color: var(--red); font-size: 27px; }
-.final-letter__stamp { display: grid; place-content: center; width: 54px; height: 58px; margin-left: auto; border: 1px solid rgba(168,79,67,.65); color: var(--red); font-family: var(--serif); font-size: 18px; line-height: .9; text-align: center; transform: rotate(4deg); }
+.final-letter__stamp { display: grid; place-content: center; width: 54px; height: 58px; margin-left: auto; border: 1px solid rgba(168,79,67,.65); color: #8f4437; font-family: var(--serif); font-size: 18px; line-height: .9; text-align: center; transform: rotate(4deg); }
 .final-letter__stamp small { margin-top: 5px; font-family: var(--mono); font-size: 9px; letter-spacing: .02em; }
 .final-letter__rule { height: 1px; margin: 24px 0 28px; background: rgba(68,67,58,.23); }
 .final-letter__to { color: #625e50; font-size: var(--small); letter-spacing: .1em; }
@@ -365,14 +381,15 @@ main { position: relative; z-index: 2; }
 }
 @media (max-width: 760px) {
   :root { --page-pad: 23px; --bar: 65px; }
-  .dispatch-status { display: none; }
+  .dispatch-status, .motion-toggle__label { display: none; }
+  .motion-toggle { justify-content: center; min-width: 30px; padding-right: 8px; }
   .chapter { min-height: auto; padding: 120px var(--page-pad) 90px; }
   .hero { min-height: 900px; min-height: 100svh; padding-top: 108px; padding-bottom: 90px; }
   .eyebrow { column-gap: 9px; letter-spacing: .06em; }
   .eyebrow__rule { width: 18px; }
   .eyebrow__number { margin-left: 4px; }
   .hero__inner { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
-  .hero__title { margin-top: 36px; font-size: clamp(68px, 17vw, 106px); }
+  .hero__title { margin-top: 36px; font-size: clamp(68px, 17vw, 106px); white-space: normal; }
   .hero__intro { max-width: 310px; }
   .hero__bottomline { margin-top: 35px; }
   .hero__art { min-height: clamp(330px, 88vw, 430px); margin-top: 0; }
@@ -402,8 +419,10 @@ main { position: relative; z-index: 2; }
   .site-footer { gap: 12px;  }
 }
 @media (max-width: 390px) {
-  .sound-toggle { gap: 7px;  }
-  .hero__title { font-size: 64px; }
+  .wordmark { gap: 8px; }
+  .topbar__right { gap: 6px; }
+  .sound-toggle { gap: 7px; padding-left: 8px; }
+  .hero__title { font-size: min(64px, 19.5vw); }
   .hero__art { min-height: 310px; }
   .wax-seal { width: 54px; }
   .eyebrow__number { margin-left: 2px; }
@@ -1048,7 +1067,7 @@ main { position: relative; z-index: 2; }
   letter-spacing: .08em;
 }
 #final-open-button { flex: 0 0 auto; }
-#final-open-button[disabled] { opacity: .46; cursor: default; }
+#final-open-button[aria-disabled="true"] { opacity: .46; cursor: default; }
 .final-letter[hidden] { display: none !important; }
 .final-letter {
   max-width: 690px;
@@ -1081,7 +1100,8 @@ main { position: relative; z-index: 2; }
   border-left: 2px solid var(--red);
 }
 .finale__actions { max-width: 690px; margin: 26px auto 0; }
-#recipient-preview, #arrival-recipient, #arrival-destination, #recipient-name, #sender-name { overflow-wrap: anywhere; }
+/* The names. In the letter, not by their id: its folded copy has none. */
+#recipient-preview, #arrival-recipient, #arrival-destination, .final-letter strong { overflow-wrap: anywhere; }
 .finale__signoff { margin-top: 48px; }
 
 /* The way out: the letter is folded, leaves, and comes back as a name in the sky.

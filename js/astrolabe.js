@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from './vendor/three-0.170.0.module.min.js';
 
 // Where the two gimbals come to rest, in radians: one figure per wish, in order.
 const POSES = [[0.62, -0.5], [-0.5, 0.74], [0.4, 0.46], [-0.7, -0.62]];
@@ -271,6 +271,7 @@ export function createAstrolabe({ wishes, onAim }) {
     reset() {},
     setApart() {},
     setStarsAway() {},
+    setStill() {},
     dispose() {}
   };
   if (!canvas || !host) return flat;
@@ -496,6 +497,7 @@ export function createAstrolabe({ wishes, onAim }) {
   let locked = true;
   let apart = 0;
   let starsAway = false;
+  let still = false;
   let elapsed = 0;
   let size = 0;
   let ready = false;
@@ -513,7 +515,7 @@ export function createAstrolabe({ wishes, onAim }) {
   };
 
   const step = (delta) => {
-    elapsed += delta;
+    if (!still) elapsed += delta;
     if (!selectedKey) {
       // Nothing chosen yet: the needle looks for its north, never on a star.
       parts.needle.target = -0.8 + Math.sin(elapsed * 0.43) * 0.42 + Math.sin(elapsed * 0.97) * 0.13;
@@ -596,10 +598,19 @@ export function createAstrolabe({ wishes, onAim }) {
   };
 
   // Last, because it is the only long one: a third of a second on a first visit.
-  chores.push(() => {
+  const lightRoom = () => {
     room = makeRoom(renderer);
     scene.environment = room.texture;
-  });
+  };
+  chores.push(lightRoom);
+  // A phone may take the graphics card back from a page in the background. Three.js
+  // brings everything back except the reflections, and the brass would stay black.
+  const onContextRestored = () => {
+    if (!room) return;
+    lightRoom();
+    start();
+  };
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
   const draw = () => {
     if (disposed || !size || !ready) return;
     const delta = Math.min(clock.getDelta(), 0.1);
@@ -840,9 +851,12 @@ export function createAstrolabe({ wishes, onAim }) {
       host.classList.toggle('is-apart', apart > 0.06);
     },
     setStarsAway(away) { starsAway = away; },
+    // The rings and the needle stop wandering; they still answer the visitor.
+    setStill(value) { still = value; },
     dispose() {
       disposed = true;
       stop();
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       observer.disconnect();
       resizeObserver.disconnect();
       Object.entries(pointerEvents).forEach(([type, listener]) => host.removeEventListener(type, listener));

@@ -1,5 +1,5 @@
-import * as THREE from 'three';
-import { createConstellation } from './constellation.js';
+import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { createConstellation } from './constellation.js?v=2';
 
 // The vault is a flat sheet that follows the camera, as if it were infinitely far.
 // Its unit is the tangent of the angle seen from the camera: 1 is 45 degrees aside.
@@ -162,7 +162,7 @@ const starFragmentShader = `
 
 // Without WebGL the page keeps every act; `farewell` tells the last one to write the
 // name as a text.
-const NO_SKY = { update() {}, setDispatch() {}, setVoyage() {}, shoot() {}, resetDispatch() {}, copyTo() {}, resize() {}, dispose() {}, farewell: null };
+const NO_SKY = { update() {}, setDispatch() {}, setVoyage() {}, shoot() {}, setStill() {}, resetDispatch() {}, copyTo() {}, resize() {}, dispose() {}, farewell: null };
 
 export function createCosmos() {
   const canvas = document.querySelector('#cosmos');
@@ -288,6 +288,10 @@ export function createCosmos() {
     renderer.render(painter, camera);
     renderer.setRenderTarget(null);
   };
+  const repaintSky = () => {
+    paintSky();
+    drawn = '';
+  };
 
   // Points are squares by default, which shows once the camera flies close by.
   const disc = document.createElement('canvas');
@@ -356,6 +360,10 @@ export function createCosmos() {
   let ready = false;
   const clock = new THREE.Clock();
   let lastFrame = 0;
+  // What moves by itself follows its own time, which the visitor can stop.
+  let still = false;
+  let ambient = 0;
+  let drawn = ''; // the last image, in numbers
 
   // A tiny destination beacon sits on the first orbital chart. During dispatch,
   // the camera travels towards this plane; the page then continues the journey
@@ -478,6 +486,7 @@ export function createCosmos() {
     const pixelRatio = Math.min(window.devicePixelRatio || 1, isSmall ? 2 : 1.5);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
+    drawn = '';
     camera.aspect = width / height;
     camera.fov = width < 760 ? 61 : 54;
     camera.updateProjectionMatrix();
@@ -495,10 +504,12 @@ export function createCosmos() {
     rafId = window.requestAnimationFrame(render);
     if (document.hidden) return;
     const elapsed = clock.getElapsedTime();
-    const motionFactor = reducedMotion ? 0 : 1;
+    const resting = reducedMotion || still;
+    const motionFactor = resting ? 0 : 1;
     // The rates below are per frame at 60 Hz; other screens get the same pace.
     const frames = Math.min(4, (elapsed - lastFrame) * 60);
     lastFrame = elapsed;
+    ambient += motionFactor * frames / 60;
     const ease = (rate) => 1 - (1 - rate) ** frames;
     pointer.x += (pointer.targetX - pointer.x) * ease(0.025);
     pointer.y += (pointer.targetY - pointer.y) * ease(0.025);
@@ -513,13 +524,13 @@ export function createCosmos() {
       easedVoyage += (voyageProgress - easedVoyage) * ease(0.045);
     }
 
-    starGroup.rotation.y = (reducedMotion ? 0 : pointer.x * 0.36 + Math.sin(elapsed * 0.035) * 0.035) + (reducedMotion ? 0 : storyProgress * 0.11 + easedDispatch * 0.055);
+    starGroup.rotation.y = (reducedMotion ? 0 : pointer.x * 0.36 + Math.sin(ambient * 0.035) * 0.035) + (reducedMotion ? 0 : storyProgress * 0.11 + easedDispatch * 0.055);
     starGroup.rotation.x = reducedMotion ? 0 : pointer.y * 0.25 + storyProgress * 0.025 - easedDispatch * 0.018;
-    chartGroup.rotation.z = reducedMotion ? 0 : Math.sin(elapsed * 0.06) * 0.025 + easedDispatch * 0.035;
-    navStar.position.y = reducedMotion ? 2.4 : 2.4 + Math.sin(elapsed * 0.35) * 0.16;
-    beacon.rotation.y = reducedMotion ? 0 : elapsed * 0.12;
-    beacon.rotation.x = reducedMotion ? 0 : Math.sin(elapsed * 0.2) * 0.08;
-    beaconRing.rotation.z = reducedMotion ? 0 : elapsed * 0.08;
+    chartGroup.rotation.z = reducedMotion ? 0 : Math.sin(ambient * 0.06) * 0.025 + easedDispatch * 0.035;
+    navStar.position.y = reducedMotion ? 2.4 : 2.4 + Math.sin(ambient * 0.35) * 0.16;
+    beacon.rotation.y = reducedMotion ? 0 : ambient * 0.12;
+    beacon.rotation.x = reducedMotion ? 0 : Math.sin(ambient * 0.2) * 0.08;
+    beaconRing.rotation.z = reducedMotion ? 0 : ambient * 0.08;
     if (!reducedMotion) {
       camera.position.x += (pointer.x * 0.85 - camera.position.x) * ease(0.018);
       camera.position.y += (-pointer.y * 0.6 - camera.position.y) * ease(0.018);
@@ -554,12 +565,12 @@ export function createCosmos() {
     const drawings = 1 - farewell.clear;
     sheet.material.uniforms.uDawn.value = light;
     farther.forEach(({ material }) => {
-      material.uniforms.uTime.value = elapsed;
+      material.uniforms.uTime.value = ambient;
       material.uniforms.uLight.value = light;
     });
-    stars.material.uniforms.uTime.value = elapsed;
+    stars.material.uniforms.uTime.value = ambient;
     stars.material.uniforms.uLight.value = light * (0.8 + easedDispatch * 0.2);
-    beacon.scale.setScalar(reducedMotion ? 0.82 : 0.82 + Math.sin(elapsed * 1.25) * 0.08 + easedDispatch * 0.22);
+    beacon.scale.setScalar(reducedMotion ? 0.82 : 0.82 + Math.sin(ambient * 1.25) * 0.08 + easedDispatch * 0.22);
     // The destination shows only while the letter flies towards it.
     const heading = THREE.MathUtils.smoothstep(easedDispatch, 0.04, 0.3) * (1 - THREE.MathUtils.smoothstep(easedDispatch, 0.8, 0.97));
     beaconGroup.visible = heading > 0;
@@ -579,13 +590,21 @@ export function createCosmos() {
     constellationLayer.position.y = -pointer.y * 0.22;
     stars.rotation.z += 0.00006 * motionFactor * frames;
     flyMeteor(elapsed);
-    farewell.draw(elapsed, width, height, renderer.getPixelRatio());
+    const name = farewell.draw(ambient, width, height, renderer.getPixelRatio());
+    // At rest the sky is a picture: it is drawn again only when something in it changes.
+    const image = [
+      ambient, ...camera.position, camera.fov, pointer.x, pointer.y, light, drawings,
+      storyProgress, easedStory, easedDispatch, easedVoyage, flight ? elapsed : 0
+    ].map((value) => value.toFixed(4)).join() + name;
+    if (resting && image === drawn) return;
+    drawn = image;
     renderer.render(scene, camera);
   };
 
   const start = () => {
     if (running || !ready || document.hidden) return;
     running = true;
+    drawn = '';
     rafId = window.requestAnimationFrame(render);
   };
   const stop = () => {
@@ -610,7 +629,7 @@ export function createCosmos() {
   renderer.setRenderTarget(null);
   Promise.all([painterReady, renderer.compileAsync(scene, camera)]).catch(() => undefined).then(() => {
     paintSky();
-    canvas.addEventListener('webglcontextrestored', paintSky);
+    canvas.addEventListener('webglcontextrestored', repaintSky);
     ready = true;
     start();
   });
@@ -642,6 +661,8 @@ export function createCosmos() {
         travelY: -slope * travel
       };
     },
+    // Holds everything that moves by itself; what the visitor sets off still plays.
+    setStill(value) { still = value; },
     resetDispatch() {
       dispatchProgress = 0;
       easedDispatch = 0;
@@ -674,7 +695,7 @@ export function createCosmos() {
       window.removeEventListener('pointermove', onPointerMove);
       renderer.dispose();
       farewell.dispose();
-      canvas.removeEventListener('webglcontextrestored', paintSky);
+      canvas.removeEventListener('webglcontextrestored', repaintSky);
       [stars, ...farther, sheet, painter, meteor].forEach((item) => {
         item.geometry.dispose();
         item.material.dispose();
