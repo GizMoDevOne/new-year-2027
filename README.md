@@ -121,6 +121,7 @@ http://localhost:8000/?to=Camille&from=Thomas
 * **Spaces:** write `+` instead. Many messaging apps cut a link at the first space.
 * **The `&` sign** separates the two names in a link: write `et`, or `%26` if you really want the sign.
 * **To be safe,** open your link once, go to the last letter and use *Copier le lien*: the copied address is encoded in full, so that accents survive any app.
+* **Long names** stay on one line in the sky, in smaller letters. Only the longest ones wrap, on a phone.
 * Names are cut at 60 characters and always displayed as plain text, never as HTML.
 
 ### The five acts

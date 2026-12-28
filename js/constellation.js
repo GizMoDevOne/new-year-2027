@@ -59,12 +59,18 @@ function fit(pen, text, { style = '', width, height, largest }) {
 }
 const blockHeight = ({ size, lines, lifts }) => size * lifts.reduce((sum, lift) => sum + lift, lines.length * 0.92);
 
-// The greeting above the name, both centred in the room.
+// The greeting above the name, both centred in the room. A long name stays on one
+// line as long as its letters can be drawn, and the greeting steps back with it.
 function compose(pen, name, width, height) {
   if (!name) return [fit(pen, 'Bonne année', { style: 'italic', width, height, largest: 210 })];
-  const greeting = fit(pen, 'Bonne année', { style: 'italic', width, height: height * 0.3, largest: 118 });
-  const room = height - greeting.size * 1.05;
-  return [greeting, fit(pen, name, { width, height: room, largest: 310 })];
+  pen.font = `400 100px ${SERIF}`;
+  const whole = width * 99 / pen.measureText(name).width;
+  const onOneLine = whole >= OUTLINE_FROM;
+  const greeting = fit(pen, 'Bonne année', {
+    style: 'italic', width, height: height * 0.3, largest: onOneLine ? Math.min(118, Math.max(64, whole * 0.9)) : 118
+  });
+  const room = height - greeting.size * 1.06;
+  return [greeting, fit(pen, name, { width, height: room, largest: onOneLine ? Math.min(310, whole) : 310 })];
 }
 
 // Follows the edge of the ink, pixel by pixel, into closed loops.
@@ -137,12 +143,14 @@ function chart(name, width, height, tint) {
   mask.width = Math.ceil(width * scale);
   mask.height = Math.ceil(height * scale);
   const blocks = compose(pen, name, width * 0.96, height * 0.94);
-  const total = blocks.reduce((sum, block) => sum + blockHeight(block), 0) + (blocks.length - 1) * blocks[0].size * 0.1;
+  const gap = blocks[0].size * 0.14;
+  const total = blocks.reduce((sum, block) => sum + blockHeight(block), 0) + (blocks.length - 1) * gap;
 
   const stars = [];
   const segments = [];
   let top = (height - total) / 2;
   blocks.forEach(({ size, lines, lifts, style }, block) => {
+    if (block) top += gap;
     const isName = block > 0 || blocks.length === 1;
     const white = screenColor('#fffaf0');
     const color = screenColor(isName ? tint : PAPER);
