@@ -126,14 +126,10 @@ Le parcours a été contrôlé dans Chrome sur ordinateur et sur téléphone sim
 
 ## Publication
 
-Le projet est statique : il peut être publié tel quel sur GitHub Pages, Netlify, Vercel ou tout hébergement de fichiers statiques. Utiliser une URL HTTPS pour bénéficier du partage natif et de l'accès au presse-papiers sur les navigateurs qui l'exigent.
+Adresse prévue : `https://example.com/2027/`. Y déposer `index.html`, `views.php` et les dossiers `assets/`, `css/` et `js/`, rien d'autre : le dossier caché `.git` contient tout l'historique du projet et ne doit pas être en ligne.
+
+Le projet est statique, compteur de visites mis à part : il peut être publié tel quel sur GitHub Pages, Netlify, Vercel ou tout hébergement de fichiers statiques. Utiliser une URL HTTPS pour bénéficier du partage natif et de l'accès au presse-papiers sur les navigateurs qui l'exigent.
 
 ### Aperçu du lien dans les messageries
 
-Le titre, la phrase et l'image affichés quand on envoie le lien se trouvent dans les balises `og:` en tête de `index.html` ; l'image est `assets/images/share.jpg` (1200 × 630). Une fois l'adresse du site connue, remplacer la valeur de `og:image` par l'adresse complète :
-
-```html
-<meta property="og:image" content="https://monsite.fr/assets/images/share.jpg">
-```
-
-Beaucoup de messageries n'affichent pas l'image sans cela. Ne pas ajouter `og:url` ni de lien canonique : ils désigneraient la page sans les noms du destinataire et de l'expéditeur.
+Le titre, la phrase et l'image affichés quand on envoie le lien se trouvent dans les balises `og:` en tête de `index.html` ; l'image est `assets/images/share.jpg` (1200 × 630). `og:image` contient l'adresse complète du site, sans laquelle beaucoup de messageries n'affichent pas l'image : la changer si la page déménage. Ne pas ajouter `og:url` ni de lien canonique : ils désigneraient la page sans les noms du destinataire et de l'expéditeur.
