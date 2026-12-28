@@ -1,0 +1,100 @@
+# Poste Céleste — édition 2027 · V8
+
+Une expérience de vœux interactive en HTML, CSS et JavaScript natifs. Cinq actes racontent l'expédition d'une lettre à travers une carte céleste, un astrolabe mécanique et une révélation de particules avant l'ouverture d'un dernier courrier personnel.
+
+## Lancer le projet
+
+Le projet utilise des modules JavaScript et une import map : il faut le servir en HTTP, plutôt que d'ouvrir `index.html` directement.
+
+Avec Python :
+
+```bash
+python -m http.server 8000
+```
+
+Puis ouvrir `http://localhost:8000` dans un navigateur récent.
+
+Aucune installation npm ni étape de compilation n'est nécessaire. Une connexion Internet est requise pour charger Three.js, GSAP, ScrollTrigger et les polices depuis leurs CDN.
+
+## Personnaliser une lettre
+
+Les paramètres `to` et `from` définissent le destinataire et l'expéditeur :
+
+```text
+http://localhost:8000/?to=Camille&from=Thomas
+```
+
+Les valeurs sont insérées avec `textContent`, normalisées et limitées en longueur. Les accents et la ponctuation des noms sont conservés.
+
+Pour modifier le texte de la lettre, éditer les paragraphes de `#final-letter` dans `index.html`.
+
+Pour modifier les quatre souhaits (titre, texte, couleur, phrase finale et azimut), éditer l'objet `wishData` au début de `js/main.js`.
+
+## Les cinq actes
+
+1. **Le bureau céleste** — enveloppe en papier CSS 3D, sceau de cire, inclinaison subtile au pointeur et séquence d'expédition.
+2. **La carte du voyage** — atlas SVG, trois constellations, route mesurée, courrier qui suit le tracé et journal de progression.
+3. **La fabrique à souhaits** — astrolabe Three.js en métal patiné. Les quatre boutons HTML sélectionnent l'intention et pilotent l'aiguille, l'accent coloré et la suite du récit.
+4. **La naissance de 2027** — quatre flux de particules convergent puis composent les chiffres à partir du masque typographique Instrument Serif.
+5. **La dernière lettre** — enveloppe et cire animées, puis lettre personnalisée avec signature et partage.
+
+## Architecture
+
+```text
+poste-celeste/
+├── index.html
+├── README.md
+├── css/
+│   └── style.css
+└── js/
+    ├── main.js         # contenu, interactions, orchestration GSAP
+    ├── scene.js        # ciel Three.js persistant
+    ├── astrolabe.js    # instrument 3D de l'acte III
+    ├── year-reveal.js  # particules 3D de l'acte IV
+    └── audio.js        # sons synthétisés avec Web Audio API
+```
+
+### Dépendances chargées depuis le HTML
+
+- Three.js `0.170.0` via jsDelivr et une import map.
+- GSAP `3.12.5` et ScrollTrigger via cdnjs.
+- Instrument Serif et DM Mono via Google Fonts, avec polices de repli.
+
+Les sons sont générés en temps réel avec la Web Audio API ; aucun fichier audio externe n'est requis. Rien ne se joue avant activation volontaire du bouton « Son ».
+
+## Finition V8
+
+- Les timelines d'ouverture sont conservées et détruites lors d'une réinitialisation : aucun ancien tween ne doit reprendre après « Recommencer ».
+- Le redémarrage remet immédiatement le scroll, l'astrolabe, la route, la couleur, les particules et les états de la lettre à zéro.
+- La lettre finale reste masquée aux technologies d'assistance pendant son animation et n'est annoncée qu'une fois révélée ; le focus est alors déplacé vers elle.
+- La destination du premier acte reçoit le focus après l'expédition.
+- Les moteurs 3D de l'astrolabe et du millésime suspendent leur boucle hors écran et lorsque l'onglet est masqué. Le ciel de fond suspend également son rendu quand l'onglet est masqué.
+- Le ratio de pixels WebGL est plafonné ; le nombre d'étoiles et de particules est réduit sur petits écrans.
+- Le mode `prefers-reduced-motion` fige les mouvements décoratifs, conserve la route visible et présente directement les états essentiels.
+- L'AudioContext n'est créé qu'après activation du son. Si Web Audio n'est pas disponible, le contrôle est désactivé.
+- Les noms personnalisés conservent leur ponctuation et sont affichés comme texte, sans interprétation HTML.
+- Un lien d'évitement clavier donne accès au contenu principal.
+
+## Contrôles à effectuer avant diffusion
+
+Contrôles statiques effectués pour cette édition :
+
+- syntaxe Node.js vérifiée pour les cinq modules JavaScript ;
+- CSS analysé sans erreur de parsing ;
+- 52 identifiants HTML uniques et références littérales JavaScript vérifiées ;
+- ressources locales référencées par le HTML présentes ;
+- présence et ordre des cinq actes vérifiés.
+
+Le rendu animé n'a pas pu être contrôlé visuellement dans le navigateur de l'environnement de génération. Avant d'envoyer le lien à tes proches, faire un essai sur Chrome/Firefox/Safari desktop et sur un téléphone :
+
+1. ouvrir la page avec `?to=Camille&from=Thomas` ;
+2. ouvrir le courrier initial et vérifier le passage vers la carte ;
+3. parcourir les trois étapes de la route ;
+4. sélectionner successivement les quatre souhaits et vérifier leur propagation jusqu'à 2027 et à la lettre ;
+5. ouvrir la dernière lettre, la partager puis recommencer ;
+6. refaire le parcours avec le son désactivé et avec `prefers-reduced-motion` activé ;
+7. vérifier qu'aucun contenu ne déborde en largeur sur un écran mobile.
+
+## Publication
+
+Le projet est statique : il peut être publié tel quel sur GitHub Pages, Netlify, Vercel ou tout hébergement de fichiers statiques. Utiliser une URL HTTPS pour bénéficier du partage natif et de l'accès au presse-papiers sur les navigateurs qui l'exigent.

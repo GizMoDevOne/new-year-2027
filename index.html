@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a27">
+  <meta name="description" content="Une lettre venue de loin pour te souhaiter une merveilleuse année 2027.">
+  <title>Poste Céleste — Courrier 2027.001</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="./js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Aller au contenu</a>
+  <div class="noise" aria-hidden="true"></div>
+  <canvas id="cosmos" aria-hidden="true"></canvas>
+  <div class="page-vignette" aria-hidden="true"></div>
+  <div class="dispatch-iris" id="dispatch-iris" aria-hidden="true"><span></span></div>
+
+  <header class="topbar">
+    <a class="wordmark" href="#accueil" aria-label="Poste Céleste, accueil">
+      <span class="wordmark__symbol" aria-hidden="true">✳</span>
+      <span>POSTE CÉLESTE</span>
+    </a>
+    <div class="topbar__right">
+      <span class="dispatch-status"><i></i> SERVICE EN ORBITE</span>
+      <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="false" aria-label="Activer l'ambiance sonore">
+        <span class="sound-toggle__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="sound-toggle__label">SON OFF</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="progress-rail" aria-hidden="true"><span id="progress-fill"></span></div>
+
+  <main id="main-content" tabindex="-1">
+    <!-- ACTE 01 : LE BUREAU CÉLESTE -->
+    <section class="chapter hero" id="accueil" data-chapter="01">
+      <div class="hero__inner layout-wrap">
+        <div class="hero__copy">
+          <div class="eyebrow hero__eyebrow"><span class="eyebrow__rule"></span> CORRESPONDANCE INTERSTELLAIRE <span class="eyebrow__number">N° 2027.001</span></div>
+          <h1 class="hero__title">Une lettre<br><em>venue de loin.</em></h1>
+          <p class="hero__intro">Un petit voyage à travers les étoiles, pour déposer à ta porte quelques souhaits pour l'année qui vient.</p>
+          <button class="text-link launch-button" id="launch-button" type="button">
+            <span class="text-link__icon" aria-hidden="true">↗</span>
+            <span>Retirer mon courrier</span>
+          </button>
+          <div class="hero__bottomline">
+            <span>DESTINATION&nbsp;: NOUVELLE ANNÉE</span>
+            <span>LECTURE&nbsp;: 02 MIN</span>
+          </div>
+        </div>
+
+        <div class="hero__art" aria-label="Une enveloppe céleste en papier ivoire, fermée par un sceau de cire rouge">
+          <div class="art-light-pool" aria-hidden="true"></div>
+          <div class="art-celestial-grid" aria-hidden="true"></div>
+          <div class="art-caption art-caption--top">OBSERVATOIRE POSTAL <span>·</span> 48°51′ N</div>
+          <div class="orbit orbit--one" aria-hidden="true"></div>
+          <div class="orbit orbit--two" aria-hidden="true"></div>
+          <span class="orbit-dot orbit-dot--one" aria-hidden="true"></span>
+          <span class="orbit-dot orbit-dot--two" aria-hidden="true"></span>
+          <span class="art-coordinate art-coordinate--left" aria-hidden="true">ASCENSION DROITE<br>04H 12M 08S</span>
+          <span class="art-coordinate art-coordinate--right" aria-hidden="true">ENVOI<br>31·12·2026</span>
+
+          <div class="envelope-wrap" id="envelope-wrap">
+            <div class="envelope-shadow" aria-hidden="true"></div>
+            <div class="envelope-light-reflection" aria-hidden="true"></div>
+            <div class="envelope-assembly" id="envelope-assembly">
+              <div class="envelope" id="envelope">
+                <div class="envelope__back"></div>
+                <div class="letter-card" id="letter-card" aria-hidden="true">
+                  <div class="letter-card__top"><span>POSTE CÉLESTE</span><span>2027 / 001</span></div>
+                  <div class="letter-card__rule"></div>
+                  <div class="letter-card__star">✳</div>
+                  <div class="letter-card__address">À L'ATTENTION<br>DE <span id="recipient-preview">TOI</span></div>
+                  <div class="letter-card__seal-note">UN MESSAGE VOYAGE JUSQU'À TOI</div>
+                  <div class="letter-card__bottom"><span>COURRIER PRIORITAIRE</span><span>✦</span></div>
+                  <span class="letter-card__serial">PC — 31 / XII</span>
+                </div>
+                <div class="envelope__lining"></div>
+                <div class="envelope__fold envelope__fold--left"></div>
+                <div class="envelope__fold envelope__fold--right"></div>
+                <div class="envelope__fold envelope__fold--bottom"></div>
+                <div class="envelope__front"><span class="envelope__paper-imprint">CORRESPONDANCE<br>INTERSTELLAIRE</span></div>
+                <div class="envelope__flap"><span class="envelope__flap-mark">✳</span></div>
+                <div class="envelope__seam" aria-hidden="true"></div>
+                <div class="envelope__postmark" aria-hidden="true"><span>31</span><i></i><small>DÉC. 26</small></div>
+                <div class="wax-seal" aria-hidden="true">
+                  <span class="wax-seal__rim"></span>
+                  <span class="wax-seal__symbol">✳</span>
+                  <i class="wax-seal__fragment wax-seal__fragment--one"></i>
+                  <i class="wax-seal__fragment wax-seal__fragment--two"></i>
+                  <i class="wax-seal__fragment wax-seal__fragment--three"></i>
+                </div>
+                <div class="envelope__monogram">PC</div>
+              </div>
+            </div>
+          </div>
+
+          <span class="dispatch-spark dispatch-spark--one" aria-hidden="true"></span>
+          <span class="dispatch-spark dispatch-spark--two" aria-hidden="true"></span>
+          <span class="dispatch-spark dispatch-spark--three" aria-hidden="true"></span>
+          <div class="art-caption art-caption--bottom"><span class="caption-stamp">✳</span> LE COURRIER ATTEND SON DESTINATAIRE</div>
+          <span class="registration registration--a">A-01 / 27</span>
+          <span class="registration registration--b">FIG. 001</span>
+        </div>
+      </div>
+      <div class="hero__scroll-hint"><span class="scroll-hint__line"></span> DÉFILER POUR EXPLORER</div>
+      <div class="chapter-index"><span>01</span><i></i><span>05</span></div>
+    </section>
+
+    <!-- ACTE 02 : LA CARTE DU VOYAGE -->
+    <section class="chapter voyage" id="voyage" data-chapter="02" tabindex="-1" aria-label="Acte deux — le voyage dans la carte céleste">
+      <div class="layout-wrap voyage__grid">
+        <div class="voyage__copy">
+          <div class="eyebrow"><span class="eyebrow__rule"></span> CARNET DE ROUTE <span class="eyebrow__number">FEUILLET 01</span></div>
+          <p class="section-overline">PREMIÈRE ÉTAPE</p>
+          <h2 class="section-title">La nuit a<br><em>reçu ton adresse.</em></h2>
+          <p class="body-copy">Quelque part entre deux constellations, ton courrier a quitté l'observatoire. Il traverse les souvenirs, longe les étoiles familières et suit une route que personne n'a encore dessinée.</p>
+
+          <div class="voyage-log" aria-label="Les trois étapes du voyage">
+            <div class="voyage-log__item is-active" data-route-step="0" aria-current="step">
+              <span class="voyage-log__number">01</span>
+              <div><small>LE POINT DE DÉPART</small><strong>Les Veilleurs</strong><em>Ce qu'on garde avec soi.</em></div>
+              <span class="voyage-log__status">EN COURS</span>
+            </div>
+            <div class="voyage-log__item" data-route-step="1">
+              <span class="voyage-log__number">02</span>
+              <div><small>LE PASSAGE</small><strong>La Traverse</strong><em>Ce qu'on laisse derrière.</em></div>
+              <span class="voyage-log__status">À VENIR</span>
+            </div>
+            <div class="voyage-log__item" data-route-step="2">
+              <span class="voyage-log__number">03</span>
+              <div><small>LA DESTINATION</small><strong>Le Port</strong><em>Ce qui reste à inventer.</em></div>
+              <span class="voyage-log__status">À VENIR</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="star-map" id="star-map" aria-label="Atlas céleste interactif retraçant le voyage du courrier">
+          <div class="star-map__top"><span><i class="map-status-dot"></i> ATLAS CÉLESTE / PLANCHE 01</span><span>31·12·2026 — 01·01·2027</span></div>
+          <div class="star-map__body">
+            <div class="star-map__depth star-map__depth--far" aria-hidden="true"></div>
+            <div class="star-map__depth star-map__depth--near" aria-hidden="true"></div>
+            <span class="map-edge-note map-edge-note--north" aria-hidden="true">NORD CÉLESTE · α</span>
+            <span class="map-edge-note map-edge-note--south" aria-hidden="true">PROJECTION ÉQUATORIALE</span>
+            <svg class="constellation-map" id="constellation-map" viewBox="0 0 760 540" role="img" aria-labelledby="map-title map-desc">
+              <title id="map-title">La route du courrier à travers trois constellations</title>
+              <desc id="map-desc">Le courrier part des Veilleurs, traverse la constellation de la Traverse et arrive au Port, symbole de la nouvelle année.</desc>
+              <defs>
+                <pattern id="map-grid" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M38 0H0V38" fill="none" stroke="rgba(233,224,204,.075)" stroke-width=".65"/></pattern>
+                <pattern id="map-dots" width="76" height="76" patternUnits="userSpaceOnUse"><circle cx="11" cy="17" r=".8" fill="rgba(223,199,152,.34)"/><circle cx="55" cy="54" r=".55" fill="rgba(233,224,204,.24)"/></pattern>
+                <radialGradient id="destination-wash"><stop offset="0" stop-color="#dfc798" stop-opacity=".28"/><stop offset=".42" stop-color="#b99a65" stop-opacity=".09"/><stop offset="1" stop-color="#b99a65" stop-opacity="0"/></radialGradient>
+                <filter id="map-star-blur"><feGaussianBlur stdDeviation="4"/></filter>
+              </defs>
+              <rect class="map-paper-grid" width="760" height="540" fill="url(#map-grid)"/>
+              <rect width="760" height="540" fill="url(#map-dots)" opacity=".8"/>
+
+              <g class="map-measurements" fill="none" stroke="rgba(185,154,101,.27)" stroke-width=".8">
+                <path d="M30 270H730M380 24V516" stroke-dasharray="1 8"/>
+                <ellipse cx="380" cy="270" rx="315" ry="206" transform="rotate(-17 380 270)" stroke-dasharray="2 8"/>
+                <ellipse cx="380" cy="270" rx="235" ry="145" transform="rotate(24 380 270)"/>
+                <path d="M65 70h18m-9 -9v18M678 70h18m-9 -9v18M65 470h18m-9 -9v18M678 470h18m-9 -9v18"/>
+                <path d="M70 270v-7m0 14v-7m620 0h-7m14 0h-7"/>
+              </g>
+
+              <g class="constellation constellation--origin" fill="none" stroke="#b99a65" stroke-width="1.05">
+                <path d="M96 354 145 278 224 296 263 215 322 244"/>
+                <path d="M145 278 126 207 174 158" stroke-dasharray="2 6"/>
+                <g class="constellation-nodes"><circle cx="96" cy="354" r="3.5"/><circle cx="145" cy="278" r="4.2"/><circle cx="224" cy="296" r="3"/><circle cx="263" cy="215" r="4.7"/><circle cx="322" cy="244" r="3.4"/><circle cx="126" cy="207" r="2.3"/><circle cx="174" cy="158" r="3"/></g>
+                <text x="86" y="393" class="constellation-name">LES VEILLEURS</text>
+                <text x="86" y="407" class="constellation-caption">MÉMOIRES · ORIGINE</text>
+              </g>
+
+              <g class="constellation constellation--passage" fill="none" stroke="#8ea7b5" stroke-width="1.05">
+                <path d="M327 244 391 167 445 211 486 135 536 189"/>
+                <path d="M391 167 377 103 421 76M445 211 476 270 530 285" stroke-dasharray="2 6"/>
+                <g class="constellation-nodes"><circle cx="327" cy="244" r="3.2"/><circle cx="391" cy="167" r="4.8"/><circle cx="445" cy="211" r="3.4"/><circle cx="486" cy="135" r="4"/><circle cx="536" cy="189" r="3"/><circle cx="377" cy="103" r="2.4"/><circle cx="421" cy="76" r="2.8"/><circle cx="476" cy="270" r="2.6"/><circle cx="530" cy="285" r="3.2"/></g>
+                <text x="358" y="326" class="constellation-name">LA TRAVERSE</text>
+                <text x="358" y="340" class="constellation-caption">PASSAGE · TRANSFORMATION</text>
+              </g>
+
+              <g class="constellation constellation--harbor" fill="none" stroke="#dfc798" stroke-width="1.1">
+                <path d="M536 189 604 145 660 185 689 259 638 316 570 289"/>
+                <path d="M604 145 617 91 666 78M660 185 704 157" stroke-dasharray="2 6"/>
+                <g class="constellation-nodes"><circle cx="536" cy="189" r="3.2"/><circle cx="604" cy="145" r="4.2"/><circle cx="660" cy="185" r="3.4"/><circle cx="689" cy="259" r="4.6"/><circle cx="638" cy="316" r="3.2"/><circle cx="570" cy="289" r="2.7"/><circle cx="617" cy="91" r="2.6"/><circle cx="666" cy="78" r="3"/></g>
+                <text x="592" y="366" class="constellation-name">LE PORT</text>
+                <text x="592" y="380" class="constellation-caption">DEMAIN · DESTINATION</text>
+              </g>
+
+              <g class="route-underlay" fill="none">
+                <path d="M96 354 C173 423 207 340 263 300 S353 278 391 167 S486 128 536 189 S616 248 689 259" stroke="rgba(233,224,204,.14)" stroke-width="7"/>
+                <path d="M96 354 C173 423 207 340 263 300 S353 278 391 167 S486 128 536 189 S616 248 689 259" stroke="rgba(185,154,101,.38)" stroke-width="1" stroke-dasharray="2 8"/>
+              </g>
+              <path class="delivery-route" d="M96 354 C173 423 207 340 263 300 S353 278 391 167 S486 128 536 189 S616 248 689 259" fill="none" stroke="rgba(233,224,204,.20)" stroke-width="1.2" stroke-dasharray="3 8"/>
+              <path class="delivery-route-progress" id="delivery-route-progress" d="M96 354 C173 423 207 340 263 300 S353 278 391 167 S486 128 536 189 S616 248 689 259" fill="none" stroke="#e9e0cc" stroke-width="1.8" stroke-linecap="round"/>
+
+              <g class="map-waypoint map-waypoint--origin"><circle cx="96" cy="354" r="11"/><circle cx="96" cy="354" r="18"/><text x="96" y="358" text-anchor="middle">01</text></g>
+              <g class="map-waypoint map-waypoint--middle"><circle cx="391" cy="167" r="11"/><circle cx="391" cy="167" r="18"/><text x="391" y="171" text-anchor="middle">02</text></g>
+              <g class="map-waypoint map-waypoint--end"><circle cx="689" cy="259" r="12"/><circle cx="689" cy="259" r="24"/><circle cx="689" cy="259" r="39" fill="url(#destination-wash)" stroke="none"/></g>
+
+              <g class="courier-marker" id="courier-marker" transform="translate(96 354)" aria-hidden="true">
+                <circle class="courier-marker__halo" r="14"/>
+                <rect class="courier-marker__body" x="-6" y="-4.5" width="12" height="9" rx=".6"/>
+                <path class="courier-marker__fold" d="M-6 -4.5 0 1 6 -4.5"/>
+                <path class="courier-marker__wing" d="M-10 0h-4m28 0h-4"/>
+              </g>
+
+              <g class="map-labels">
+                <text x="43" y="443">RA 04h 12m</text>
+                <text x="300" y="48">DEC +32° 08′</text>
+                <text x="572" y="44">SECTEUR 07 / N</text>
+                <text x="688" y="310" text-anchor="middle">01·01·27</text>
+              </g>
+            </svg>
+            <div class="map-scale" aria-hidden="true"><span>0</span><i></i><i></i><i></i><span>∞</span></div>
+          </div>
+          <div class="star-map__telemetry"><span id="map-route-status">TRANSMISSION ÉMISE · CAP SUR LE PORT</span><span><b id="map-progress-value">00</b><small> / 100</small></span></div>
+          <div class="star-map__progress" aria-hidden="true"><span id="map-progress-fill"></span></div>
+          <div class="star-map__footer"><span>TRACÉ EN COURS <i class="blinking-dot"></i></span><span>COORD. 48°51′ N / 02°21′ E</span></div>
+          <span class="map-index">ARCHIVE 27 · FEUILLET II</span>
+        </div>
+      </div>
+      <div class="chapter-index"><span>02</span><i></i><span>05</span></div>
+    </section>
+
+    <!-- ACTE 03 : L'ASTROLABE DES VOEUX -->
+    <section class="chapter voeux" id="voeux" data-chapter="03">
+      <div class="layout-wrap voeux__layout">
+        <div class="voeux__heading">
+          <div class="eyebrow"><span class="eyebrow__rule"></span> BUREAU DE TRI <span class="eyebrow__number">FEUILLET 02</span></div>
+          <p class="section-overline">À TOI DE CHOISIR</p>
+          <h2 class="section-title">Qu'est-ce qu'on<br><em>met dans le ciel ?</em></h2>
+          <p class="body-copy">Avant de poursuivre sa route, le courrier te propose de choisir une étoile. Celle qui portera le souhait que tu veux garder près de toi cette année.</p>
+          <div class="selected-wish" aria-live="polite">
+            <span class="selected-wish__label">TON ÉTOILE</span>
+            <strong id="selected-wish-title">ENCORE À CHOISIR</strong>
+            <span id="selected-wish-description">Fais ton choix sur l'astrolabe.</span>
+          </div>
+        </div>
+
+        <div class="astrolabe-stage">
+          <div class="astrolabe" id="astrolabe">
+            <canvas id="astrolabe-canvas" aria-hidden="true"></canvas>
+            <div class="astrolabe__ring astrolabe__ring--outer" aria-hidden="true"></div>
+            <div class="astrolabe__ring astrolabe__ring--middle" aria-hidden="true"></div>
+            <div class="astrolabe__ring astrolabe__ring--inner" aria-hidden="true"></div>
+            <div class="astrolabe__ticks" aria-hidden="true"></div>
+            <div class="astrolabe__axis astrolabe__axis--horizontal" aria-hidden="true"></div>
+            <div class="astrolabe__axis astrolabe__axis--vertical" aria-hidden="true"></div>
+            <div class="astrolabe__center" aria-hidden="true"><span>PC</span><small>2027</small></div>
+            <button class="wish-point wish-point--joy" type="button" data-wish="joie" aria-label="Choisir joie" aria-pressed="false"><span class="wish-point__star" aria-hidden="true">✳</span><span class="wish-point__label">JOIE</span></button>
+            <button class="wish-point wish-point--love" type="button" data-wish="amour" aria-label="Choisir amour" aria-pressed="false"><span class="wish-point__star" aria-hidden="true">✳</span><span class="wish-point__label">AMOUR</span></button>
+            <button class="wish-point wish-point--peace" type="button" data-wish="serenite" aria-label="Choisir sérénité" aria-pressed="false"><span class="wish-point__star" aria-hidden="true">✳</span><span class="wish-point__label">SÉRÉNITÉ</span></button>
+            <button class="wish-point wish-point--adventure" type="button" data-wish="aventure" aria-label="Choisir aventure" aria-pressed="false"><span class="wish-point__star" aria-hidden="true">✳</span><span class="wish-point__label">AVENTURE</span></button>
+            <span class="astrolabe__annotation astrolabe__annotation--a" aria-hidden="true">NORD CÉLESTE</span>
+            <span class="astrolabe__annotation astrolabe__annotation--b" aria-hidden="true">AZIMUT 2027</span>
+          </div>
+          <div class="astrolabe-readout" aria-live="polite">
+            <span class="astrolabe-readout__signal"><i></i><b id="astrolabe-status">INSTRUMENT EN ATTENTE</b></span>
+            <span id="astrolabe-azimuth">AZIMUT — — —</span>
+          </div>
+          <p class="astrolabe-instruction">Sélectionne une étoile pour régler ta route.</p>
+        </div>
+      </div>
+      <div class="chapter-index"><span>03</span><i></i><span>05</span></div>
+    </section>
+
+    <!-- ACTE 04 : L'EXPEDITION -->
+    <section class="chapter year" id="annee" data-chapter="04">
+      <div class="year__content">
+        <div class="eyebrow year__eyebrow"><span class="eyebrow__rule"></span> ARRIVÉE EN VUE <span class="eyebrow__number">31.12.2026 → 01.01.2027</span></div>
+        <p class="section-overline">LE CIEL CHANGE DE CALENDRIER</p>
+        <div class="year-number-wrap" id="year-stage" aria-label="Les quatre étoiles se rassemblent pour former l'année 2027">
+          <canvas id="year-canvas" class="year__canvas" aria-hidden="true"></canvas>
+          <span class="year-side-note year-side-note--left">NOUVELLE ORBITE<br>01 / 01 / 27</span>
+          <h2 class="year-number" id="year-number">2027</h2>
+          <span class="year-side-note year-side-note--right">UN MONDE<br>À RÉINVENTER</span>
+        </div>
+        <p class="year__message">Une nouvelle année. De nouvelles histoires.<br>Et encore tant de beaux moments à partager.</p>
+        <div class="year__constellation" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><i></i></div>
+        <a class="text-link year__continue" href="#lettre"><span class="text-link__icon">↘</span><span>Lire la dernière lettre</span></a>
+      </div>
+      <div class="chapter-index"><span>04</span><i></i><span>05</span></div>
+    </section>
+
+    <!-- ACTE 05 : LA LETTRE PERSONNELLE -->
+    <section class="chapter finale" id="lettre" data-chapter="05">
+      <div class="finale__wrap">
+        <div class="finale__meta"><span>POSTE CÉLESTE · COURRIER PERSONNEL</span><span>LETTRE N° 2027.001</span></div>
+
+        <div class="finale__arrival" id="finale-arrival">
+          <div class="finale__arrival-copy">
+            <p class="finale__arrival-kicker"><span></span> DERNIÈRE ÉTAPE · DISTRIBUTION</p>
+            <h2>Un dernier courrier<br><em>rien que pour toi.</em></h2>
+            <p>Le voyage s'achève ici. Il reste une enveloppe, quelques mots et toute une année à inventer.</p>
+          </div>
+
+          <div class="arrival-envelope-stage">
+            <div class="arrival-envelope" id="arrival-envelope" aria-hidden="true">
+              <div class="arrival-envelope__shadow"></div>
+              <div class="arrival-envelope__paper" id="arrival-paper">
+                <div class="arrival-envelope__paper-head"><span>POSTE CÉLESTE</span><span>2027 / 001</span></div>
+                <div class="arrival-envelope__paper-star">✳</div>
+                <div class="arrival-envelope__paper-lines"><i></i><i></i><i></i></div>
+                <span class="arrival-envelope__paper-foot">À L'ATTENTION DE <b id="arrival-recipient">TOI</b></span>
+              </div>
+              <div class="arrival-envelope__back"></div>
+              <div class="arrival-envelope__fold arrival-envelope__fold--left"></div>
+              <div class="arrival-envelope__fold arrival-envelope__fold--right"></div>
+              <div class="arrival-envelope__fold arrival-envelope__fold--bottom"></div>
+              <div class="arrival-envelope__flap" id="arrival-flap"><span>✳</span></div>
+              <div class="arrival-envelope__front">
+                <span class="arrival-envelope__front-mark">CORRESPONDANCE<br>INTERSTELLAIRE</span>
+                <span class="arrival-envelope__front-index">PC — 31 / XII</span>
+              </div>
+              <div class="arrival-envelope__postmark"><b>31</b><i></i><small>DÉC. 26</small></div>
+              <div class="arrival-envelope__seal" id="arrival-seal">
+                <span>PC</span>
+                <i class="arrival-envelope__fragment arrival-envelope__fragment--a"></i>
+                <i class="arrival-envelope__fragment arrival-envelope__fragment--b"></i>
+                <i class="arrival-envelope__fragment arrival-envelope__fragment--c"></i>
+              </div>
+            </div>
+            <span class="arrival-envelope-stage__caption">UN MESSAGE SCELLÉ À LA MAIN · DESTINATION : TOI</span>
+          </div>
+
+          <div class="finale__open-row">
+            <span>LE COURRIER EST ARRIVÉ À DESTINATION</span>
+            <button class="text-link" id="final-open-button" type="button" aria-controls="final-letter" aria-expanded="false">
+              <span class="text-link__icon" aria-hidden="true">↗</span>
+              <span>Ouvrir mon dernier courrier</span>
+            </button>
+          </div>
+        </div>
+
+        <article class="final-letter" id="final-letter" aria-hidden="true" tabindex="-1" hidden>
+          <div class="final-letter__header"><span class="final-letter__logo">✳</span><span>OBSERVATOIRE POSTAL<br>DE LA VOIE LACTÉE</span><span class="final-letter__stamp">2027<br><small>PRIORITÉ</small></span></div>
+          <div class="final-letter__rule"></div>
+          <p class="final-letter__to">À L'ATTENTION DE <strong id="recipient-name">TOI</strong>,</p>
+          <h2 class="final-letter__title" tabindex="-1">Un peu de lumière<br><em>pour la suite.</em></h2>
+          <p class="final-letter__body">Je te souhaite une année pleine de petits bonheurs, de grandes idées, de rencontres qui font du bien et de moments simples qu'on a envie de garder longtemps.</p>
+          <p class="final-letter__body">Que les jours à venir t'apportent de la douceur quand il en faut, de l'élan quand tu en as besoin, et mille raisons de sourire. Et surtout, que cette nouvelle année te ressemble.</p>
+          <p class="final-letter__wish" id="final-wish-line">Que 2027 soit une belle aventure.</p>
+          <div class="final-letter__signature"><span>Avec toute mon affection,</span><strong id="sender-name">Quelqu'un qui pense à toi</strong></div>
+          <div class="final-letter__bottom"><span>ÉCRIT SOUS LES ÉTOILES</span><span class="final-letter__postmark">✳ <small>2027</small> ✳</span></div>
+        </article>
+
+        <div class="finale__actions">
+          <button class="text-link share-button" id="share-button" type="button"><span class="text-link__icon">↗</span><span>Partager cette lettre</span></button>
+          <button class="restart-button" id="restart-button" type="button">RECOMMENCER LE VOYAGE ↺</button>
+        </div>
+        <p class="finale__signoff">FIN DE TRANSMISSION <span>✳</span></p>
+      </div>
+      <div class="chapter-index"><span>05</span><i></i><span>05</span></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <footer class="site-footer"><span>POSTE CÉLESTE</span><span>UN MESSAGE ENVOYÉ AVEC SOIN · 2027</span></footer>
+</body>
+</html>
