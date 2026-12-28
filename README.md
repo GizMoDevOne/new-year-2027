@@ -33,8 +33,8 @@ Pour modifier les quatre souhaits (titre, azimut, couleur, texte, phrase finale)
 ## Les cinq actes
 
 1. **Le bureau céleste** : enveloppe en papier CSS 3D, qui penche sous le pointeur et change de lumière. Au clic sur le bouton ou sur l'enveloppe, le sceau de cire se fend, la lettre sort de sa poche, puis l'étoile imprimée s'ouvre et laisse passer vers le ciel de l'acte suivant.
-2. **La carte du voyage** : planche d'atlas en SVG (projection conique, équateur, écliptique) qui reste à l'écran pendant que le défilement fait avancer le courrier. Il trace lui-même sa route, les constellations se dessinent à son passage, ses coordonnées sont lues dans la projection et un texte accompagne chacune des trois étapes. Sur petit écran, le cadre suit l'enveloppe au lieu de réduire la carte. Les textes des étapes s'éditent dans `.voyage-log`, dans `index.html`.
-3. **La fabrique à souhaits** : astrolabe Three.js en laiton patiné et acier bleui, avec limbe gradué, deux cardans et une aiguille. Les quatre boutons HTML posés sur les médaillons pilotent l'aiguille, les anneaux, l'accent coloré et la suite du récit. L'instrument s'assemble à l'arrivée, puis se démonte et laisse partir ses quatre étoiles vers l'acte IV.
+2. **La carte du voyage** : planche d'atlas en SVG (projection conique, équateur, écliptique) qui reste à l'écran pendant que le défilement fait avancer le courrier. Il trace lui-même sa route, les constellations se dessinent à son passage, ses coordonnées sont lues dans la projection et un texte accompagne chacune des trois étapes. Sur petit écran, le cadre suit l'enveloppe au lieu de réduire la carte. À l'arrivée au Port apparaît le lien « Choisir un souhait », qui mène à l'astrolabe. Les textes des étapes s'éditent dans `.voyage-log`, dans `index.html`.
+3. **La fabrique à souhaits** : astrolabe Three.js en laiton patiné et acier bleui, avec limbe gradué, deux cardans et une aiguille. Les quatre boutons HTML posés sur les médaillons pilotent l'aiguille, les anneaux, l'accent coloré et la suite du récit. L'instrument s'assemble à l'arrivée, puis se démonte et laisse partir ses quatre étoiles vers l'acte IV. Le lien « Rejoindre 2027 » les suit jusqu'à la formation du millésime ; molette, doigt, clic ou clavier reprennent la main à tout moment.
 4. **La naissance de 2027** : la poussière des anneaux suit quatre étoiles jusqu'au centre, puis compose les chiffres à partir du masque typographique Instrument Serif. La scène reste à l'écran le temps de cette formation, qui suit le défilement.
 5. **La dernière lettre** : enveloppe et cire animées, à ouvrir elle aussi par le bouton ou par le papier, puis lettre personnalisée avec signature, partage natif quand le navigateur le propose et copie du lien.
 
@@ -74,7 +74,7 @@ Seules `readLink()` et `chooseWish()` y écrivent. `chooseWish()` met aussi à j
 - GSAP `3.12.5` et ScrollTrigger dans `js/vendor/`.
 - Instrument Serif et DM Mono dans `assets/fonts/`, déclarées en tête de `css/style.css`, avec polices de repli.
 
-Ne pas ajouter `scroll-behavior: smooth` sur `html` : ScrollTrigger mesurerait mal ses positions à chaque redimensionnement. Le défilement doux est demandé au clic, dans `js/main.js`.
+Ne pas ajouter `scroll-behavior: smooth` sur `html` : ScrollTrigger mesurerait mal ses positions à chaque redimensionnement. Le défilement doux est demandé au clic, dans `js/main.js`. La durée du trajet vers les actes III, IV et V se règle dans `GLIDES` ; un geste du visiteur l'interrompt.
 
 ### Ouverture de la page
 

@@ -75,6 +75,15 @@ function showNames() {
   $('#sender-name').textContent = appState.sender;
 }
 
+// The way to the next act keeps a slow pace of its own: a browser covers any
+// distance in less than a second. Act IV is reached at the pace of the stars,
+// down to where the year is written, or they would land after the visitor.
+const GLIDES = {
+  '#voeux': { edge: 'top', duration: 2.5 },
+  '#annee': { edge: 'bottom', duration: 6 },
+  '#lettre': { edge: 'top', duration: 2 }
+};
+
 // Smooth scrolling is asked for here, never through CSS: with a global
 // scroll-behavior, ScrollTrigger measures every trigger from the wrong origin
 // each time it refreshes (window resize, fonts ready, restart).
@@ -84,8 +93,34 @@ function setupAnchors(reducedMotion) {
       event.preventDefault();
       const target = $(link.hash);
       target.focus({ preventScroll: true });
+      if (GLIDES[link.hash] && window.gsap && !reducedMotion) {
+        glideTo(target, GLIDES[link.hash]);
+        return;
+      }
       target.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
     });
+  });
+}
+
+// Any gesture of the visitor takes over at once.
+function glideTo(section, { edge, duration }) {
+  const trip = { y: window.scrollY };
+  const takeOver = new AbortController();
+  const flight = gsap.to(trip, {
+    y: () => {
+      const { top, bottom } = section.getBoundingClientRect();
+      return window.scrollY + (edge === 'top' ? top : bottom - window.innerHeight);
+    },
+    duration,
+    ease: 'sine.inOut',
+    onUpdate: () => window.scrollTo({ top: trip.y, behavior: 'instant' }),
+    onComplete: () => takeOver.abort()
+  });
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((type) => {
+    window.addEventListener(type, () => {
+      flight.kill();
+      takeOver.abort();
+    }, { signal: takeOver.signal, passive: true });
   });
 }
 
@@ -697,6 +732,7 @@ function setupVoyage(cosmos, audio, reducedMotion) {
   const coordinates = $('#map-coordinates');
   const constellations = $$('.constellation');
   const steps = $$('[data-route-step]', $('.voyage-log'));
+  const wayOut = $('.voyage__continue');
   const routeLength = route.getTotalLength();
   route.style.strokeDasharray = routeLength;
 
@@ -760,6 +796,7 @@ function setupVoyage(cosmos, audio, reducedMotion) {
     aimChart();
     coordinates.textContent = readCoordinates(letter);
     fill.style.transform = `scaleX(${travelled.toFixed(4)})`;
+    wayOut.classList.toggle('is-open', travelled === 1);
     cosmos.setVoyage(progress);
 
     if (step === lastStep) return;
@@ -903,7 +940,7 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
     y: -56, scale: 0.94, rotate: 1.2, autoAlpha: 0.34, ease: 'none', immediateRender: false,
     scrollTrigger: { trigger: '#voeux', start: 'top 88%', end: 'top 24%', scrub: 1 }
   });
-  gsap.to('.voyage__copy, .voyage-log', {
+  gsap.to('.voyage__copy, .voyage__steps', {
     y: -32, autoAlpha: 0.42, ease: 'none',
     scrollTrigger: { trigger: '#voeux', start: 'top 90%', end: 'top 30%', scrub: 1 }
   });

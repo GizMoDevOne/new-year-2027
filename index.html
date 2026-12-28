@@ -88,7 +88,7 @@
           <div class="eyebrow hero__eyebrow"><span class="eyebrow__rule"></span> CORRESPONDANCE INTERSTELLAIRE <span class="eyebrow__number">N° 2027.001</span></div>
           <h1 class="hero__title">Une lettre<br><em>venue de loin.</em></h1>
           <p class="hero__intro">Un petit voyage à travers les étoiles, pour déposer à ta porte quelques souhaits pour l’année qui vient.</p>
-          <button class="text-link launch-button" id="launch-button" type="button">
+          <button class="text-link text-link--next launch-button" id="launch-button" type="button">
             <span class="text-link__icon" aria-hidden="true">↗&#xFE0E;</span>
             <span>Retirer mon courrier</span>
           </button>
@@ -213,29 +213,32 @@
               <div class="star-map__time" aria-hidden="true"><span>31.12.2026</span><i><b id="map-progress-fill"></b></i><span>01.01.2027</span></div>
             </figure>
 
-            <ol class="voyage-log" role="list" aria-label="Les trois étapes du voyage">
-              <li class="voyage-log__item is-active" data-route-step="0" aria-current="step">
-                <span class="voyage-log__number">1</span>
-                <div>
-                  <strong>Les Veilleurs</strong>
-                  <div class="voyage-log__more"><div><em>Les souvenirs que l’on garde.</em><p>Les sourires, les moments inattendus, les petites victoires et tous ces instants qui rendent la vie belle.</p></div></div>
-                </div>
-              </li>
-              <li class="voyage-log__item" data-route-step="1">
-                <span class="voyage-log__number">2</span>
-                <div>
-                  <strong>La Traverse</strong>
-                  <div class="voyage-log__more"><div><em>Ce que l’on laisse derrière soi.</em><p>Les doutes, les difficultés et tout ce qui n’a plus besoin de nous accompagner.</p></div></div>
-                </div>
-              </li>
-              <li class="voyage-log__item" data-route-step="2">
-                <span class="voyage-log__number">3</span>
-                <div>
-                  <strong>Le Port</strong>
-                  <div class="voyage-log__more"><div><em>Ce qui nous attend.</em><p>Parce que chaque nouvelle année est une nouvelle page à écrire.</p></div></div>
-                </div>
-              </li>
-            </ol>
+            <div class="voyage__steps">
+              <ol class="voyage-log" role="list" aria-label="Les trois étapes du voyage">
+                <li class="voyage-log__item is-active" data-route-step="0" aria-current="step">
+                  <span class="voyage-log__number">1</span>
+                  <div>
+                    <strong>Les Veilleurs</strong>
+                    <div class="voyage-log__more"><div><em>Les souvenirs que l’on garde.</em><p>Les sourires, les moments inattendus, les petites victoires et tous ces instants qui rendent la vie belle.</p></div></div>
+                  </div>
+                </li>
+                <li class="voyage-log__item" data-route-step="1">
+                  <span class="voyage-log__number">2</span>
+                  <div>
+                    <strong>La Traversée</strong>
+                    <div class="voyage-log__more"><div><em>Ce que l’on laisse derrière soi.</em><p>Les doutes, les difficultés et tout ce qui n’a plus besoin de nous accompagner.</p></div></div>
+                  </div>
+                </li>
+                <li class="voyage-log__item" data-route-step="2">
+                  <span class="voyage-log__number">3</span>
+                  <div>
+                    <strong>Le Port</strong>
+                    <div class="voyage-log__more"><div><em>Ce qui nous attend.</em><p>Parce que chaque nouvelle année est une nouvelle page à écrire.</p></div></div>
+                  </div>
+                </li>
+              </ol>
+              <a class="text-link text-link--next voyage__continue" href="#voeux"><span class="text-link__icon" aria-hidden="true">↘&#xFE0E;</span><span>Choisir un souhait</span></a>
+            </div>
           </div>
         </div>
       </div>
@@ -243,7 +246,7 @@
     </section>
 
     <!-- ACTE 03 : L'ASTROLABE DES VOEUX -->
-    <section class="chapter voeux" id="voeux" data-chapter="03">
+    <section class="chapter voeux" id="voeux" data-chapter="03" tabindex="-1">
       <div class="layout-wrap voeux__layout">
         <div class="voeux__heading">
           <div class="eyebrow"><span class="eyebrow__rule"></span> BUREAU DE TRI</div>
@@ -279,13 +282,14 @@
             <span id="astrolabe-azimuth">AZIMUT — — —</span>
           </div>
           <p class="astrolabe-instruction" id="astrolabe-instruction">Sélectionne une étoile pour régler ta route.</p>
+          <a class="text-link text-link--next voeux__continue" href="#annee"><span class="text-link__icon" aria-hidden="true">↘&#xFE0E;</span><span>Rejoindre 2027</span></a>
         </div>
       </div>
       <div class="chapter-index"><span>03</span><i></i><span>05</span></div>
     </section>
 
     <!-- ACTE 04 : L'EXPEDITION -->
-    <section class="chapter year" id="annee" data-chapter="04">
+    <section class="chapter year" id="annee" data-chapter="04" tabindex="-1">
       <div class="year__content">
         <div class="eyebrow year__eyebrow"><span class="eyebrow__rule"></span> ARRIVÉE EN VUE <span class="eyebrow__number">31.12.2026 → 01.01.2027</span></div>
         <p class="section-overline">LE CIEL CHANGE DE CALENDRIER</p>
@@ -297,7 +301,7 @@
         </div>
         <p class="year__message">Une nouvelle année. De nouvelles histoires.<br>Et encore tant de beaux moments à partager.</p>
         <div class="year__constellation" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><i></i></div>
-        <a class="text-link year__continue" href="#lettre"><span class="text-link__icon" aria-hidden="true">↘</span><span>Lire la dernière lettre</span></a>
+        <a class="text-link text-link--next year__continue" href="#lettre"><span class="text-link__icon" aria-hidden="true">↘&#xFE0E;</span><span>Lire la dernière lettre</span></a>
       </div>
       <div class="chapter-index"><span>04</span><i></i><span>05</span></div>
     </section>

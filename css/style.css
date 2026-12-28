@@ -157,6 +157,20 @@ main { position: relative; z-index: 2; }
 .text-link:focus-visible, .sound-toggle:focus-visible, .wish-point:focus-visible, .restart-button:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 6px; }
 .text-link, .wish-point, .restart-button { scroll-margin-block: calc(var(--bar) + 40px) 60px; }
 .sound-toggle:disabled { opacity: .48; cursor: not-allowed; }
+/* The way to the next act: a small lamp that calls, like a lighthouse far away. */
+.text-link--next { border-color: var(--gold); }
+.text-link--next .text-link__icon { position: relative; isolation: isolate; width: 32px; height: 32px; border-color: var(--gold-light); background: rgba(223,199,152,.14); }
+.text-link--next .text-link__icon::before, .text-link--next .text-link__icon::after { content: ''; position: absolute; inset: -1px; border-radius: 50%; opacity: 0; pointer-events: none; }
+.text-link--next .text-link__icon::before { z-index: -1; background: radial-gradient(circle, rgba(223,199,152,.6), rgba(223,199,152,.12) 75%); }
+.text-link--next .text-link__icon::after { border: 1px solid var(--gold-light); }
+@media (prefers-reduced-motion: no-preference) {
+  .text-link--next .text-link__icon::before { animation: lamp-glow 3.2s ease-in-out infinite; }
+  .text-link--next .text-link__icon::after { animation: lamp-ring 3.2s ease-out infinite; }
+  .text-link--next:is(:hover, :focus-visible, [aria-disabled="true"]) .text-link__icon::before,
+  .text-link--next:is(:hover, :focus-visible, [aria-disabled="true"]) .text-link__icon::after { animation: none; }
+}
+@keyframes lamp-glow { 0%, 60%, 100% { opacity: 0; } 18% { opacity: 1; } }
+@keyframes lamp-ring { 0%, 10% { opacity: 0; transform: scale(1); } 20% { opacity: .85; } 75%, 100% { opacity: 0; transform: scale(2); } }
 #voyage:focus { outline: none; }
 .launch-button { margin-top: 24px; }
 .launch-button[aria-disabled="true"] { opacity: .72; cursor: default; }
@@ -403,7 +417,7 @@ main { position: relative; z-index: 2; }
 }
 .voyage__track, .voyage__scene { display: contents; }
 .voyage__copy { grid-area: copy; align-self: end; }
-.voyage-log { grid-area: log; }
+.voyage__steps { grid-area: log; }
 .star-map { grid-area: map; align-self: center; }
 .voyage__copy .section-title { margin: clamp(18px, 3.4svh, 34px) 0 clamp(12px, 2.2svh, 22px); font-size: clamp(3rem, min(5.1vw, 9.4svh), 4.65rem); }
 .voyage__copy .body-copy { max-width: none; }
@@ -482,6 +496,14 @@ main { position: relative; z-index: 2; }
 /* Room for the longest text, so that nothing moves when they take turns. */
 .voyage-log p { min-height: 5.1em; margin: 5px 0 4px; color: var(--soft); font-size: .8125rem; line-height: 1.7; }
 
+/* The way out waits for the letter to reach the port. Its room is kept, so that
+   nothing moves when it shows up. */
+.voyage__continue { margin-top: 8px; }
+@media (scripting: enabled) {
+  .voyage__continue { visibility: hidden; opacity: 0; transition: color .25s ease, border-color .25s ease, gap .25s ease, opacity .6s ease, visibility .6s; }
+  .voyage__continue.is-open { visibility: visible; opacity: 1; }
+}
+
 /* Small screens: the text goes by first, then the chart and its three stages
    hold the screen. Side by side when the screen is low. */
 @media (max-width: 900px), (max-height: 599px) {
@@ -509,13 +531,13 @@ main { position: relative; z-index: 2; }
     .voyage__track { height: 260svh; }
     .voyage__scene { position: sticky; top: var(--bar); min-height: calc(100svh - var(--bar)); padding: 14px 0 18px; }
     .star-map { flex: 1; display: flex; flex-direction: column; }
-    .star-map__body { flex: 1 1 200px; aspect-ratio: auto; }
+    .star-map__body { flex: 1 1 150px; min-height: 150px; aspect-ratio: auto; }
   }
   @media (min-width: 640px) and (max-height: 599px) {
     .voyage__scene { flex-direction: row; gap: 26px; }
     .star-map { flex: 1.35; }
     .star-map__body { flex-basis: 150px; min-height: 150px; }
-    .voyage-log { flex: 1; align-self: center; }
+    .voyage__steps { flex: 1; align-self: center; }
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -598,6 +620,7 @@ main { position: relative; z-index: 2; }
 .astrolabe-readout__signal i { width: 5px; height: 5px; border-radius: 50%; background: var(--wish-accent, var(--gold)); transition: background .5s ease; }
 .astrolabe-readout__signal b { font-weight: 400; }
 .astrolabe-instruction { margin: 9px 4px 0; color: var(--soft); font-family: var(--serif); font-size: 1.2rem; font-style: italic; letter-spacing: .01em; }
+.voeux__continue { margin: 12px 4px 0; }
 
 /* The four stars on their way to act IV, in the coordinates of the page. */
 .star-flight { position: absolute; z-index: 1; inset: 0; overflow: clip; visibility: hidden; pointer-events: none; }
