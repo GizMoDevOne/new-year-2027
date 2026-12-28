@@ -184,21 +184,20 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
   const flight = { progress: 0 };
   const dive = { x: 0, y: 0 };
 
-  // A very small optical tilt makes the paper feel like an object on the desk,
-  // not a card that follows the cursor. It is intentionally desktop-only.
+  // The envelope leans where the pointer presses, its shadow slides the other
+  // way and the light changes on the paper. Mouse only: a finger would hide it.
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const moveEnvelope = (event) => {
-    if (!finePointer || reducedMotion || launched || !assembly) return;
+    if (launched) return;
     const rect = stage.getBoundingClientRect();
-    const nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
-    const ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
-    assembly.style.setProperty('--tilt-x', `${(-ny * 3.2).toFixed(2)}deg`);
-    assembly.style.setProperty('--tilt-y', `${(nx * 4.3).toFixed(2)}deg`);
+    wrap.style.setProperty('--lean-x', ((event.clientX - rect.left) / rect.width * 2 - 1).toFixed(3));
+    wrap.style.setProperty('--lean-y', ((event.clientY - rect.top) / rect.height * 2 - 1).toFixed(3));
+    wrap.classList.add('is-leaning');
   };
   const resetTilt = () => {
-    if (!assembly) return;
-    assembly.style.setProperty('--tilt-x', '0deg');
-    assembly.style.setProperty('--tilt-y', '0deg');
+    wrap.style.setProperty('--lean-x', '0');
+    wrap.style.setProperty('--lean-y', '0');
+    wrap.classList.remove('is-leaning');
   };
   if (finePointer && !reducedMotion) {
     stage.addEventListener('pointermove', moveEnvelope, { passive: true });

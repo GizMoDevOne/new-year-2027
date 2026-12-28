@@ -168,9 +168,11 @@ main { position: relative; z-index: 2; }
 .art-coordinate--right { right: 1%; top: 29%; text-align: right; }
 
 .envelope-wrap { position: relative; z-index: 3; width: clamp(280px, 34vw, 430px); aspect-ratio: 1.48; transform-style: preserve-3d; transform: rotate(-7deg); }
-.envelope-shadow { position: absolute; z-index: -2; inset: 21% 2% -18%; border-radius: 50%; background: rgba(0,0,0,.42); filter: blur(24px); transform: translateY(13px) rotate(4deg) scaleX(.9); transition: opacity .6s ease, transform .6s ease; }
-.envelope-light-reflection { position: absolute; z-index: -1; inset: 7% 3% -5%; border-radius: 50%; background: radial-gradient(ellipse, rgba(224,195,142,.15), transparent 68%); filter: blur(26px); opacity: .6; transform: scale(.88, .6); pointer-events: none; }
-.envelope-assembly { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); transition: transform .65s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+/* Both lie well behind the envelope: level with it, they would show through the
+   paper as soon as it leans. */
+.envelope-shadow { position: absolute; z-index: -2; inset: 21% 2% -18%; border-radius: 50%; background: rgba(0,0,0,.42); filter: blur(24px); transform: translate3d(calc(var(--lean-x, 0) * -14px), calc(13px + var(--lean-y, 0) * -9px), -130px) rotate(4deg) scaleX(.97); transition: transform .65s cubic-bezier(.2,.7,.2,1); }
+.envelope-light-reflection { position: absolute; z-index: -1; inset: 7% 3% -5%; border-radius: 50%; background: radial-gradient(ellipse, rgba(224,195,142,.15), transparent 68%); filter: blur(26px); opacity: .6; transform: translateZ(-130px) scale(.95, .65); pointer-events: none; }
+.envelope-assembly { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(calc(var(--lean-y, 0) * -13deg)) rotateY(calc(var(--lean-x, 0) * 17deg)); transition: transform .65s cubic-bezier(.2,.7,.2,1); will-change: transform; }
 .envelope { position: absolute; inset: 0; transform-style: preserve-3d; }
 .envelope__back { position: absolute; z-index: 0; inset: 0; overflow: hidden; border: 1px solid rgba(255,249,230,.58); border-radius: 3px; background: linear-gradient(145deg, #c9bea8 0%, #b8aa91 100%); box-shadow: 0 1px 0 rgba(255,255,255,.52) inset, 0 -2px 0 rgba(81,66,47,.16) inset, 0 13px 23px rgba(0,0,0,.18); transform: translateZ(-5px); }
 .envelope__back::after { content: ''; position: absolute; inset: 0; opacity: .18; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paper)' opacity='.48'/%3E%3C/svg%3E"); mix-blend-mode:multiply; }
@@ -192,6 +194,12 @@ main { position: relative; z-index: 2; }
 .envelope__flap-mark { position: absolute; top: 21%; left: 50%; color: rgba(142,79,64,.53); font-family: var(--serif); font-size: 17px; transform: translateX(-50%) translateZ(.4px); backface-visibility: hidden; }
 /* Shadow of the closed flap; it fades while the flap lifts. */
 .envelope::before { content: ''; position: absolute; inset: 0; opacity: var(--flap-shadow, 1); background: url("data:image/svg+xml,%3Csvg viewBox='0 0 148 100' preserveAspectRatio='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='1.7'/%3E%3C/filter%3E%3Cpath d='M-4 -4 H152 L74 62Z' fill='%23322517' fill-opacity='.42' filter='url(%23b)'/%3E%3C/svg%3E") 0 0 / 100% 100%; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); transform: translateZ(5px); }
+/* The paper turns towards the lamp, on the upper left, or away from it.
+   Never quite transparent: at 0 the browser would only draw it on the first
+   hover, and freeze for 0.2 s. */
+.envelope__light { position: absolute; z-index: 7; inset: 0; overflow: hidden; border-radius: 3px; opacity: .001; transform: translateZ(7.6px); transition: opacity .5s ease; pointer-events: none; }
+.envelope__light::before { content: ''; position: absolute; inset: -60%; background: linear-gradient(135deg, rgba(255,250,234,.62) 22%, rgba(255,250,234,0) 47%, rgba(58,40,20,0) 53%, rgba(58,40,20,.44) 78%); transform: translate(calc(var(--lean-x, 0) * -17%), calc(var(--lean-y, 0) * -17%)); transition: transform .65s cubic-bezier(.2,.7,.2,1); }
+.is-leaning .envelope__light { opacity: 1; }
 .envelope__seam { position: absolute; z-index: 5; top: 1px; left: 1px; width: calc(100% - 2px); height: 1px; background: rgba(255,255,255,.62); transform: translateZ(-4px); opacity: .5; }
 .envelope__postmark { position: absolute; z-index: 5; top: 43%; right: 6%; display: flex; align-items: center; gap: 4px; color: rgba(153,76,64,.72); transform: rotate(8deg) translateZ(9px); }
 .envelope__postmark span { display: grid; place-items: center; width: 23px; height: 23px; border: 1px solid currentColor; border-radius: 50%; font-family: var(--serif); font-size: 13px; }
@@ -237,7 +245,6 @@ main { position: relative; z-index: 2; }
 .envelope-wrap.is-open .envelope { --flap-shadow: 0; }
 .envelope-wrap.is-open .envelope__flap { transform: rotateX(180deg) translateZ(7px); }
 .envelope-wrap.is-open .letter-card { transform: translate3d(0, -62%, -1px); }
-.hero__art.is-dispatching .envelope-assembly { transition: none; }
 /* Drawn once, then only scaled: the dive would otherwise redraw every sheet of
    paper several times on its way and drop frames. */
 .hero__art.is-dispatching :is(.envelope-wrap, .envelope-shadow, .envelope-light-reflection, .envelope > *, .envelope__flap > *) { will-change: transform; }
@@ -1311,8 +1318,4 @@ main { position: relative; z-index: 2; }
 @media (prefers-reduced-motion: reduce) {
   .arrival-envelope, .arrival-envelope__paper, .arrival-envelope__flap,
   .final-letter { will-change: auto; }
-}
-
-@media (hover: none), (pointer: coarse) {
-  .hero__art { --tilt-x: 0deg; --tilt-y: 0deg; }
 }
