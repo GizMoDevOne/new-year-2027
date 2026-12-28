@@ -1011,6 +1011,21 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
   };
 }
 
+// Now and then a shooting star crosses the sky, seen and, with the sound on, heard.
+function setupShootingStars(cosmos, audio) {
+  const pass = () => {
+    if (!document.hidden) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const length = 1.5 + Math.random() * 0.9;
+      // The light is gone before its sound has died away.
+      cosmos.shoot(side, length * 0.6);
+      audio.shoot(side, length);
+    }
+    window.setTimeout(pass, 18000 + Math.random() * 22000);
+  };
+  window.setTimeout(pass, 9000 + Math.random() * 6000);
+}
+
 function main() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cosmos = createCosmos();
@@ -1021,6 +1036,7 @@ function main() {
   showNames();
   setupAnchors(reducedMotion);
   setupAudio(audio);
+  setupShootingStars(cosmos, audio);
   const resetEnvelope = setupEnvelope(audio, cosmos, reducedMotion);
   const resetFinalLetter = setupFinalLetter(audio, reducedMotion);
   const resetWish = setupWishes(audio, astrolabe, yearReveal);

@@ -86,6 +86,12 @@ Les sons sont générés en temps réel avec la Web Audio API ; aucun fichier au
 
 Le fond est un ciel de nuit qui ne se répète jamais : un vent, des accords qui se relaient, des étoiles qui tintent au hasard et, de temps en temps, une étoile filante, la même que celle qui traverse l'écran. Le tableau `MOODS`, en tête de `js/audio.js`, règle pour chaque acte la force du vent, sa hauteur, l'intervalle moyen entre deux étoiles et l'éclat des accords.
 
+### Le ciel
+
+`js/scene.js` peint la Voie lactée une seule fois, à l'ouverture, dans une texture : nuages, traînées de poussière, puis des milliers d'étoiles dont l'éclat suit cette peinture. Par-dessus, un second champ d'étoiles est traversé par la caméra. La galaxie passe à droite, derrière l'enveloppe et l'astrolabe, puis tourne pendant l'acte IV pour passer derrière 2027. Une étoile filante traverse le haut de l'écran toutes les 18 à 40 secondes (`setupShootingStars`, dans `js/main.js`), sauf si le visiteur a demandé moins d'animations.
+
+Le ciel doit rester net : ne pas poser d'aplat semi-transparent sur les actes ni de grain clair sur la page, ils le voileraient. Le grain du papier est fait de points noirs, invisibles sur la nuit. Si les nuages deviennent plus lumineux (`light * 0.034`), revérifier le contraste des petits textes.
+
 ## Comportements à préserver
 
 - « Recommencer » détruit les animations en cours et remet la page dans l'état d'une première visite : position, astrolabe, route, couleur, particules et lettres. Les noms, eux, restent : ils appartiennent au lien.
