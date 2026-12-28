@@ -1,0 +1,19 @@
+# For Apache only, and optional: the page works without this file.
+
+# Always over HTTPS, except on the computer it is tested on.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{HTTP_HOST} !^(localhost|[\d.]+|\[.+\])(:\d+)?$ [NC]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Nothing is loaded or run from another site. The images in data: are the grain of the
+  # paper, drawn in the stylesheet.
+  Header set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+  Header set X-Content-Type-Options "nosniff"
+  # The two names are in the address of the page: no other site is told about it.
+  Header set Referrer-Policy "same-origin"
+</IfModule>
