@@ -7,6 +7,7 @@ export function createAudio() {
   let master = null;
   let ambientNodes = null;
   let enabled = false;
+  let noise = null;
 
   const ensureContext = () => {
     if (context) {
@@ -57,6 +58,43 @@ export function createAudio() {
       }, { once: true });
     } catch (error) {
       console.warn('Une note sonore n’a pas pu être jouée.', error);
+    }
+  };
+
+  // Paper and wax are noises, not notes: a short grain of white noise through a
+  // band-pass that slides from one frequency to another.
+  const playNoise = ({ delay = 0, duration, volume, from, to = from, q = 0.8, attack = 0.004 }) => {
+    if (!enabled) return;
+    const ctx = ensureContext();
+    if (!ctx || !master) return;
+
+    try {
+      if (!noise) {
+        noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const samples = noise.getChannelData(0);
+        for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
+      }
+      const source = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      const start = ctx.currentTime + delay;
+      source.buffer = noise;
+      filter.type = 'bandpass';
+      filter.Q.value = q;
+      filter.frequency.setValueAtTime(from, start);
+      filter.frequency.exponentialRampToValueAtTime(to, start + duration);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(volume, start + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      source.connect(filter).connect(gain).connect(master);
+      source.start(start, Math.random() * 0.4, duration + 0.05);
+      source.addEventListener('ended', () => {
+        source.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+      }, { once: true });
+    } catch (error) {
+      console.warn('Un bruitage n’a pas pu être joué.', error);
     }
   };
 
@@ -129,6 +167,17 @@ export function createAudio() {
       playNote(554.37, 0.9, 0.065, 'sine');
       window.setTimeout(() => playNote(830.61, 1.05, 0.04, 'sine'), 150);
     },
+    // Wax: a dry tick over a small dull knock.
+    crack() {
+      playNoise({ duration: 0.05, volume: 0.16, from: 2600, to: 1500, q: 1.1, attack: 0.002 });
+      playNoise({ delay: 0.035, duration: 0.07, volume: 0.07, from: 1700, to: 900, q: 1.4, attack: 0.002 });
+      playNote(150, 0.12, 0.05, 'sine');
+    },
+    // Paper: two light strokes, the flap then the letter.
+    unfold() {
+      playNoise({ duration: 0.42, volume: 0.075, from: 2100, to: 3600, q: 0.7, attack: 0.12 });
+      playNoise({ delay: 0.62, duration: 0.8, volume: 0.06, from: 3000, to: 1700, q: 0.6, attack: 0.3 });
+    },
     select(index = 0) {
       const notes = [659.25, 523.25, 440, 783.99];
       playNote(notes[index % notes.length], 0.62, 0.045, 'triangle');
@@ -150,6 +199,7 @@ export function createAudio() {
       if (context && context.state !== 'closed') context.close().catch(() => undefined);
       context = null;
       master = null;
+      noise = null;
     }
   };
 }

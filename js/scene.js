@@ -8,8 +8,8 @@ export function createCosmos() {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   } catch (error) {
-    console.warn('WebGL indisponible : le décor étoilé CSS reste actif.', error);
-    canvas.style.display = 'none';
+    // The empty canvas stays: the star crossing still uses it as a night sheet.
+    console.warn('WebGL indisponible : le ciel reste uni.', error);
     return { update() {}, setDispatch() {}, setVoyage() {}, resetDispatch() {}, resize() {}, dispose() {} };
   }
 
@@ -37,7 +37,21 @@ export function createCosmos() {
   starGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   starGeometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
 
+  // Points are squares by default, which shows once the camera flies close by.
+  const disc = document.createElement('canvas');
+  disc.width = 32;
+  disc.height = 32;
+  const pen = disc.getContext('2d');
+  const falloff = pen.createRadialGradient(16, 16, 0, 16, 16, 16);
+  falloff.addColorStop(0, '#fff');
+  falloff.addColorStop(0.55, '#fff');
+  falloff.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  pen.fillStyle = falloff;
+  pen.fillRect(0, 0, 32, 32);
+  const discTexture = new THREE.CanvasTexture(disc);
+
   const starMaterial = new THREE.PointsMaterial({
+    map: discTexture,
     color: new THREE.Color('#d9cba9'),
     size: 0.075,
     sizeAttenuation: true,
@@ -98,6 +112,7 @@ export function createCosmos() {
   let rafId = 0;
   let running = false;
   const clock = new THREE.Clock();
+  let lastFrame = 0;
 
   // A tiny destination beacon sits on the first orbital chart. During dispatch,
   // the camera travels towards this plane; the page then continues the journey
@@ -154,7 +169,7 @@ export function createCosmos() {
     const nodeGeometry = new THREE.BufferGeometry();
     nodeGeometry.setAttribute('position', new THREE.Float32BufferAttribute(spec.points.flat(), 3));
     const nodeMaterial = new THREE.PointsMaterial({
-      color: '#f0dfbd', size: 0.105, sizeAttenuation: true,
+      map: discTexture, color: '#f0dfbd', size: 0.105, sizeAttenuation: true,
       transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
     });
     const nodes = new THREE.Points(nodeGeometry, nodeMaterial);
@@ -179,14 +194,18 @@ export function createCosmos() {
     if (document.hidden) return;
     const elapsed = clock.getElapsedTime();
     const motionFactor = reducedMotion ? 0 : 1;
-    pointer.x += (pointer.targetX - pointer.x) * 0.025;
-    pointer.y += (pointer.targetY - pointer.y) * 0.025;
+    // The rates below are per frame at 60 Hz; other screens get the same pace.
+    const frames = Math.min(4, (elapsed - lastFrame) * 60);
+    lastFrame = elapsed;
+    const ease = (rate) => 1 - (1 - rate) ** frames;
+    pointer.x += (pointer.targetX - pointer.x) * ease(0.025);
+    pointer.y += (pointer.targetY - pointer.y) * ease(0.025);
     if (reducedMotion) {
       easedDispatch = dispatchProgress;
       easedVoyage = voyageProgress;
     } else {
-      easedDispatch += (dispatchProgress - easedDispatch) * 0.035;
-      easedVoyage += (voyageProgress - easedVoyage) * 0.045;
+      easedDispatch += (dispatchProgress - easedDispatch) * ease(0.035);
+      easedVoyage += (voyageProgress - easedVoyage) * ease(0.045);
     }
 
     starGroup.rotation.y = (reducedMotion ? 0 : pointer.x * 0.36 + Math.sin(elapsed * 0.035) * 0.035) + (reducedMotion ? 0 : storyProgress * 0.11 + easedDispatch * 0.055);
@@ -197,8 +216,8 @@ export function createCosmos() {
     beacon.rotation.x = reducedMotion ? 0 : Math.sin(elapsed * 0.2) * 0.08;
     beaconRing.rotation.z = reducedMotion ? 0 : elapsed * 0.08;
     if (!reducedMotion) {
-      camera.position.x += (pointer.x * 0.85 - camera.position.x) * 0.018;
-      camera.position.y += (-pointer.y * 0.6 - camera.position.y) * 0.018;
+      camera.position.x += (pointer.x * 0.85 - camera.position.x) * ease(0.018);
+      camera.position.y += (-pointer.y * 0.6 - camera.position.y) * ease(0.018);
     } else {
       camera.position.x = 0;
       camera.position.y = 0;
@@ -215,8 +234,8 @@ export function createCosmos() {
       camera.position.z = targetCameraZ;
       camera.fov = targetFov;
     } else {
-      camera.position.z += (targetCameraZ - camera.position.z) * 0.045;
-      camera.fov += (targetFov - camera.fov) * 0.035;
+      camera.position.z += (targetCameraZ - camera.position.z) * ease(0.045);
+      camera.fov += (targetFov - camera.fov) * ease(0.035);
     }
     camera.updateProjectionMatrix();
 
@@ -230,11 +249,11 @@ export function createCosmos() {
       item.lineMaterial.opacity = reveal * (index === 1 ? 0.28 : 0.22);
       item.nodeMaterial.opacity = reveal * 0.62;
       item.group.scale.setScalar(0.94 + reveal * 0.06);
-      item.group.rotation.z += (index - 1) * 0.00008 * motionFactor;
+      item.group.rotation.z += (index - 1) * 0.00008 * motionFactor * frames;
     });
     constellationLayer.position.x = pointer.x * 0.34;
     constellationLayer.position.y = -pointer.y * 0.22;
-    stars.rotation.z += 0.00006 * motionFactor;
+    stars.rotation.z += 0.00006 * motionFactor * frames;
     renderer.render(scene, camera);
   };
 
@@ -296,6 +315,7 @@ export function createCosmos() {
       renderer.dispose();
       starGeometry.dispose();
       starMaterial.dispose();
+      discTexture.dispose();
       orbitMaterial.dispose();
       chartGeometries.forEach((geometry) => geometry.dispose());
       navStar.geometry.dispose();

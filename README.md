@@ -32,7 +32,7 @@ Pour modifier les quatre souhaits (titre, texte, couleur, phrase finale et azimu
 
 ## Les cinq actes
 
-1. **Le bureau céleste** — enveloppe en papier CSS 3D, sceau de cire, inclinaison subtile au pointeur et séquence d'expédition.
+1. **Le bureau céleste** : enveloppe en papier CSS 3D, inclinaison subtile au pointeur. Au clic, le sceau de cire se fend, la lettre sort de sa poche, puis l'étoile imprimée s'ouvre et laisse passer vers le ciel de l'acte suivant.
 2. **La carte du voyage** — atlas SVG, trois constellations, route mesurée, courrier qui suit le tracé et journal de progression.
 3. **La fabrique à souhaits** — astrolabe Three.js en métal patiné. Les quatre boutons HTML sélectionnent l'intention et pilotent l'aiguille, l'accent coloré et la suite du récit.
 4. **La naissance de 2027** : la poussière des anneaux suit quatre étoiles jusqu'au centre, puis compose les chiffres à partir du masque typographique Instrument Serif. La scène reste à l'écran le temps de cette formation, qui suit le défilement.

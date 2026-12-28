@@ -77,18 +77,112 @@ function floatEnvelope() {
   gsap.to('.envelope-wrap', { y: -7, duration: 4.6, repeat: -1, yoyo: true, ease: 'sine.inOut', overwrite: true });
 }
 
+// Moving towards a sheet of paper at a steady pace: its size grows as one over
+// the distance left, slowly at first, then all at once.
+const DIVE_SCALE = 16;
+const approach = (progress) => (1 / (1 - progress * (1 - 1 / DIVE_SCALE)) - 1) / (DIVE_SCALE - 1);
+
+// Where each chip of wax goes: sideways, up, then down, with its rotation.
+const CHIP_PATHS = [
+  [46, -26, 92, 210], [-38, -20, 78, -170], [22, -34, 104, 150],
+  [-58, -12, 66, -240], [64, -10, 74, 120], [-16, -30, 98, -130]
+];
+
+// The seal gives way under the thumb: a press, a crack, chips that fall. The
+// upper half is glued to the flap in the markup and leaves with it.
+function breakSeal(timeline, scope, audio) {
+  const lower = $('[class*="seal--lower"]', scope);
+  const discs = $$('[class*="seal__disc"], [class*="envelope__disc"]', scope);
+  const chips = $$('.wax-chip', scope);
+  timeline
+    .to(discs, { scale: 0.93, duration: 0.2, ease: 'power2.in' })
+    .addLabel('crack')
+    .add(audio.crack, 'crack')
+    .to(discs, { scale: 1, duration: 0.16, ease: 'back.out(3)' }, 'crack')
+    .to(lower, { y: '+=3', rotation: '+=5', duration: 0.3, ease: 'back.out(2)' }, 'crack')
+    .set(chips, { autoAlpha: 1 }, 'crack');
+  chips.forEach((chip, index) => {
+    const [x, up, down, rotation] = CHIP_PATHS[index];
+    const at = (delay) => `crack+=${index * 0.012 + delay}`;
+    timeline
+      .to(chip, { x, rotation, duration: 0.86, ease: 'power1.out' }, at(0))
+      .to(chip, { y: up, duration: 0.26, ease: 'power2.out' }, at(0))
+      .to(chip, { y: down, duration: 0.6, ease: 'power2.in' }, at(0.26))
+      .to(chip, { autoAlpha: 0, duration: 0.2, ease: 'none' }, at(0.66));
+  });
+}
+
+// The star of the old charts, four long rays and four short ones, as a CSS
+// polygon. `waist` is the inner radius: 0.2 for the star printed on the letter
+// (same points as the SVG), 0.6 for a wide opening.
+function starPolygon(x, y, radius, waist, turn) {
+  const points = Array.from({ length: 16 }, (_, index) => {
+    const ray = index % 4 ? Math.max(0.66, waist * 1.25) : 1;
+    const reach = radius * (index % 2 ? waist : ray);
+    const angle = turn + index * Math.PI / 8;
+    return `${(x + Math.sin(angle) * reach).toFixed(1)}px ${(y - Math.cos(angle) * reach).toFixed(1)}px`;
+  });
+  return `polygon(${points.join(',')})`;
+}
+
+// The printed star becomes an opening in the paper, and the visitor goes
+// through it. Nothing is copied or cross-faded: the sky seen in the star is the
+// one that stays on screen afterwards.
+function createStarCrossing(star) {
+  const sky = $('#cosmos');
+  const rim = $('#star-rim');
+  const state = { open: 0, night: 0, turn: 0 };
+  let fullRadius = 0;
+  return {
+    state,
+    // False when the visitor has scrolled the star out of sight.
+    begin() {
+      const { left, top, width, height } = star.getBoundingClientRect();
+      const x = left + width / 2;
+      const y = top + height / 2;
+      if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return false;
+      fullRadius = Math.hypot(window.innerWidth, window.innerHeight);
+      document.body.classList.add('is-crossing');
+      this.draw();
+      return true;
+    },
+    draw() {
+      if (!document.body.classList.contains('is-crossing')) return;
+      const { left, top, width, height } = star.getBoundingClientRect();
+      // Glued to the paper at first, then to the centre of the screen: scrolling
+      // during the dive cannot carry the opening away.
+      const pull = Math.min(1, state.open * 2.5);
+      const x = gsap.utils.interpolate(left + width / 2, window.innerWidth / 2, pull);
+      const y = gsap.utils.interpolate(top + height / 2, window.innerHeight / 2, pull);
+      // It opens faster than the paper comes closer.
+      const radius = width / 2 + fullRadius * state.open;
+      const waist = 0.2 + 0.42 * Math.min(1, state.open * 1.6);
+      rim.style.clipPath = starPolygon(x, y, radius, waist, state.turn);
+      sky.style.clipPath = starPolygon(x, y, radius * state.night, waist, state.turn);
+    },
+    end() {
+      document.body.classList.remove('is-crossing');
+      [sky, rim].forEach((element) => element.style.removeProperty('clip-path'));
+      Object.assign(state, { open: 0, night: 0, turn: 0 });
+    }
+  };
+}
+
 function setupEnvelope(audio, cosmos, reducedMotion) {
   const button = $('#launch-button');
   const wrap = $('#envelope-wrap');
   const assembly = $('#envelope-assembly');
   const stage = $('.hero__art');
   const voyage = $('#voyage');
-  const iris = $('#dispatch-iris');
+  const page = $('#main-content');
+  const crossing = createStarCrossing($('.letter-card__star'));
   const status = $('.dispatch-status');
   let launched = false;
   let landed = false;
   let deskVisible = true;
   let dispatchTimeline = null;
+  const flight = { progress: 0 };
+  const dive = { x: 0, y: 0 };
 
   // A very small optical tilt makes the paper feel like an object on the desk,
   // not a card that follows the cursor. It is intentionally desktop-only.
@@ -124,16 +218,16 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
     stage.classList.remove('is-dispatching');
     document.body.classList.remove('is-in-flight');
     wrap.classList.remove('is-open');
+    crossing.end();
     resetTilt();
     if (window.gsap) {
       gsap.killTweensOf(wrap);
       gsap.set([
-        '.envelope-wrap', '.envelope-assembly', '.envelope__flap', '.letter-card', '.letter-card__star', '.wax-seal',
-        '.wax-seal__fragment', '.dispatch-spark', '.art-light-pool', '.envelope-shadow', '.envelope-light-reflection',
+        '.envelope-wrap', '.envelope', '.envelope__flap', '.letter-card', '.hero .wax-seal--lower', '.hero .wax-seal__disc',
+        '.hero .wax-chip', '.dispatch-spark', '.art-light-pool', '.envelope-shadow', '.envelope-light-reflection',
         '.hero__copy > *', '.art-caption', '.art-coordinate', '.registration', '.orbit', '.orbit-dot', '.art-celestial-grid',
-        '.hero__scroll-hint', '.hero .chapter-index'
+        '.hero__scroll-hint', '.hero .chapter-index', '.page-vignette'
       ], { clearProps: 'all' });
-      gsap.set(iris, { clearProps: 'all', autoAlpha: 0 });
       if (!reducedMotion) floatEnvelope();
     }
   };
@@ -148,16 +242,25 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
     tidyDesk();
   }, { rootMargin: '-2px 0px' }).observe($('#accueil'));
 
-  const land = () => {
+  const land = ({ crossed = false } = {}) => {
     if (status) status.innerHTML = '<i></i> POSITION : ORBITE 02';
     voyage.focus({ preventScroll: true });
     // Only ever carry the visitor forward: someone who scrolled on during the
     // flight must not be pulled back.
     if (voyage.getBoundingClientRect().top > 0) {
-      voyage.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
+      voyage.scrollIntoView({ behavior: crossed || reducedMotion ? 'instant' : 'smooth', block: 'start' });
     }
     landed = true;
     tidyDesk();
+  };
+
+  // On the other side: the page is swapped while the star covers it, then the
+  // chart rises out of the night.
+  const arrive = () => {
+    crossing.end();
+    gsap.set(page, { opacity: 0 });
+    land({ crossed: true });
+    gsap.to(page, { opacity: 1, duration: 1.1, delay: 0.3, ease: 'sine.inOut', clearProps: 'opacity' });
   };
 
   button.addEventListener('click', () => {
@@ -174,60 +277,74 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
 
     if (window.gsap && !reducedMotion) {
       gsap.killTweensOf(wrap);
-      const star = $('.letter-card__star');
-      const irisScale = Math.ceil(Math.hypot(window.innerWidth, window.innerHeight) / 30) * 1.35;
-      const flight = { progress: 0 };
-
-      // The centre is set at the hand-off label, after the paper has been
-      // extracted. That keeps the aperture attached to the printed star.
-      gsap.set(iris, { xPercent: -50, yPercent: -50, scale: 0.025, autoAlpha: 0 });
-
+      // On a phone the envelope lies below the button: bring it into view.
+      const { top, bottom, height } = assembly.getBoundingClientRect();
+      if (bottom > window.innerHeight || top < height * 0.5) stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
       dispatchTimeline = gsap.timeline({ defaults: { ease: 'power2.inOut' } });
       const tl = dispatchTimeline;
 
-      // 1 — tactile preparation: lift the envelope, break the wax, open the flap.
+      // 1. The envelope is picked up and opened.
       // autoAlpha: an early click can interrupt the intro before the envelope is visible.
-      tl.to(wrap, { autoAlpha: 1, rotate: -1.5, scale: 1.035, y: -8, duration: 0.52, ease: 'power2.out' })
-        .to('.wax-seal', { scale: 1.12, rotate: -2, duration: 0.17, ease: 'power2.in' }, '-=0.08')
-        .to('.wax-seal', { scale: 0.72, opacity: 0, rotate: 18, duration: 0.23, ease: 'back.in(1.7)' })
-        .to('.wax-seal__fragment--one', { x: 17, y: -17, rotation: 54, autoAlpha: 1, duration: 0.42, ease: 'power2.out' }, '<')
-        .to('.wax-seal__fragment--two', { x: -13, y: 12, rotation: -42, autoAlpha: 1, duration: 0.38, ease: 'power2.out' }, '<')
-        .to('.wax-seal__fragment--three', { x: -15, y: -9, rotation: 34, autoAlpha: 1, duration: 0.34, ease: 'power2.out' }, '<')
-        .to('.envelope__flap', { rotateX: 180, duration: 0.88, transformOrigin: '50% 0%', ease: 'power3.inOut' }, '-=0.03')
-        .to('.letter-card', { y: '-47%', z: 76, rotateZ: -0.55, duration: 1.05, ease: 'power3.out' }, '-=0.28')
-        .to('.art-light-pool', { opacity: 1, scaleX: 1.22, scaleY: 1.14, duration: 0.72, ease: 'sine.out' }, '-=0.78')
-        .to('.dispatch-spark', { autoAlpha: 0.9, scale: 1, duration: 0.25, stagger: 0.07, ease: 'back.out(2)' }, '-=0.62')
-        .to('.dispatch-spark', { autoAlpha: 0, scale: 0.1, duration: 0.42, stagger: 0.04, ease: 'power2.in' }, '+=0.08')
-        .to(wrap, { rotate: 0, scale: 1, y: -2, duration: 0.5, ease: 'power2.out' }, '-=0.7')
-        .to('.letter-card', { y: '-53%', z: 88, duration: 0.36, ease: 'power2.out' }, '-=0.24');
+      tl.to(wrap, { autoAlpha: 1, rotate: -1.5, scale: 1.035, y: -8, duration: 0.55, ease: 'power2.out' });
+      breakSeal(tl, wrap, audio);
+      tl.add(audio.unfold, 'crack+=0.24')
+        .to('.envelope__flap', { rotateX: 180, duration: 0.95, ease: 'power2.inOut' }, 'crack+=0.2')
+        // Only past the vertical, or the flap would cut through the front.
+        .to('.envelope__flap', { z: -7, duration: 0.3, ease: 'none' }, 'crack+=0.75')
+        .to('.envelope', { '--flap-shadow': 0, duration: 0.4, ease: 'none' }, 'crack+=0.2')
+        .to('.art-light-pool', { opacity: 1, scaleX: 1.22, scaleY: 1.14, duration: 0.9, ease: 'sine.out' }, 'crack+=0.7')
+        .to('.art-caption', { autoAlpha: 0, duration: 0.4, ease: 'sine.inOut' }, 'crack+=0.4')
+        // The letter slides out of the pocket while the envelope sinks a little.
+        .to('.letter-card', { y: '-62%', duration: 1.2, ease: 'power2.inOut' }, 'crack+=0.92')
+        .to(wrap, { rotate: 0, scale: 1, y: 34, duration: 1.2, ease: 'power2.inOut' }, 'crack+=0.92')
+        .to('.dispatch-spark', { autoAlpha: 0.9, scale: 1, duration: 0.25, stagger: 0.07, ease: 'back.out(2)' }, 'crack+=1.5')
+        .to('.dispatch-spark', { autoAlpha: 0, scale: 0.1, duration: 0.42, stagger: 0.04, ease: 'power2.in' }, 'crack+=1.9');
 
-      // 2 — visual hand-off: the star printed on the paper becomes a light in
-      // the sky. Three.js moves forward during the same beat, not after it.
-      tl.addLabel('handoff', '+=0.18')
+      // 2. The room goes dark; only the star of the letter stays lit.
+      tl.addLabel('dusk', 'crack+=2.05')
+        .to('#cosmos', { opacity: 0, duration: 0.6, ease: 'sine.inOut' }, 'dusk')
+        // Pushed out of frame and back rather than faded, which is cheaper to draw.
+        .to('.page-vignette', { scale: 3, duration: 0.6, ease: 'sine.inOut' }, 'dusk')
+        .to('.art-coordinate, .registration, .orbit, .orbit-dot, .art-celestial-grid, .hero__scroll-hint, .hero .chapter-index', { autoAlpha: 0, duration: 0.55, ease: 'sine.inOut' }, 'dusk')
+        .to('.letter-card', { '--lit': 1, duration: 0.7, ease: 'sine.inOut' }, 'dusk+=0.3');
+
+      // 3. The star opens, the camera dives into the paper and through it.
+      const { state } = crossing;
+      tl.addLabel('crossing', 'dusk+=0.6')
         .add(() => {
-          const rect = star.getBoundingClientRect();
-          gsap.set(iris, {
-            left: `${rect.left + rect.width / 2}px`,
-            top: `${rect.top + rect.height / 2}px`
-          });
-        }, 'handoff')
-        .to('.letter-card__star', { scale: 7.5, opacity: 0, duration: 1.18, transformOrigin: '50% 50%', ease: 'power3.in' }, 'handoff')
-        .to(iris, { autoAlpha: 0.88, scale: irisScale, duration: 1.28, ease: 'power2.in' }, 'handoff+=0.02')
-        .to(flight, {
-          progress: 1,
-          duration: 1.82,
-          ease: 'power2.inOut',
-          onUpdate: () => cosmos.setDispatch(flight.progress)
-        }, 'handoff')
-        .to('#cosmos', { opacity: 1, duration: 0.85, ease: 'sine.out' }, 'handoff+=0.22')
-        .to('.envelope-assembly', { y: -44, z: 80, scale: 1.28, rotateZ: -5, autoAlpha: 0, duration: 1.18, ease: 'power2.in' }, 'handoff+=0.16')
-        .to('.envelope-shadow, .envelope-light-reflection', { opacity: 0, scale: 0.72, duration: 0.9, ease: 'power2.in' }, 'handoff+=0.1')
-        // The children, not .hero__copy itself: that one belongs to the scroll scrub.
-        .to('.hero__copy > *', { y: -24, autoAlpha: 0, duration: 0.78, ease: 'power2.in' }, 'handoff+=0.15')
-        .to('.art-caption, .art-coordinate, .registration, .orbit, .orbit-dot, .art-celestial-grid', { autoAlpha: 0, duration: 0.52, stagger: 0.025, ease: 'power1.in' }, 'handoff+=0.24')
-        .to('.hero__scroll-hint, .hero .chapter-index', { autoAlpha: 0, duration: 0.4 }, 'handoff+=0.2')
-        .to(iris, { autoAlpha: 0, duration: 0.42, ease: 'sine.out' }, 'handoff+=1.02')
-        .add(land, 'handoff+=1.82');
+          if (!crossing.begin()) {
+            tl.pause();
+            gsap.set('#cosmos, .page-vignette', { clearProps: 'opacity,transform' });
+            cosmos.setDispatch(1);
+            land();
+            return;
+          }
+          // The sky is dark at this point: a second departure starts from the
+          // same distance as the first.
+          cosmos.resetDispatch();
+          flight.progress = 0;
+          gsap.set('#cosmos', { opacity: 1 });
+          const paper = wrap.getBoundingClientRect();
+          const mark = $('.letter-card__star').getBoundingClientRect();
+          const ratio = paper.width / wrap.offsetWidth;
+          const x = mark.left + mark.width / 2;
+          const y = mark.top + mark.height / 2;
+          gsap.set(wrap, { transformOrigin: `${(x - paper.left) / ratio}px ${(y - paper.top) / ratio}px` });
+          dive.x = (window.innerWidth / 2 - x) / ratio;
+          dive.y = 34 + (window.innerHeight / 2 - y) / ratio;
+        }, 'crossing')
+        .fromTo('#star-rim', { backgroundColor: '#a84f43' }, { backgroundColor: '#ffe0a6', duration: 0.5, ease: 'sine.inOut' }, 'crossing')
+        .to('.hero__copy > *', { x: -70, autoAlpha: 0, duration: 0.8, stagger: 0.03, ease: 'power2.in' }, 'crossing+=0.1')
+        .to(wrap, { x: () => dive.x, y: () => dive.y, duration: 1.45, ease: 'power2.inOut' }, 'crossing+=0.3')
+        .to(wrap, { scale: DIVE_SCALE, duration: 1.7, ease: approach }, 'crossing+=0.3')
+        .to(state, { turn: Math.PI / 8, duration: 1.7, ease: 'power2.in' }, 'crossing+=0.3')
+        .to(state, { open: 1.35, duration: 1.6, ease: 'power4.in' }, 'crossing+=0.4')
+        .to(state, { night: 0.968, duration: 1.05, ease: 'sine.inOut' }, 'crossing+=0.6')
+        .to('.page-vignette', { scale: 1, duration: 0.7, ease: 'sine.out' }, 'crossing+=1.4')
+        .to(flight, { progress: 1, duration: 1.7, ease: 'power1.inOut', onUpdate: () => cosmos.setDispatch(flight.progress) }, 'crossing+=0.5')
+        .add(arrive, 'crossing+=2.05');
+      // After every tween of the frame, so the opening stays glued to the paper.
+      tl.eventCallback('onUpdate', () => crossing.draw());
     } else {
       wrap.classList.add('is-open');
       cosmos.setDispatch(1);
@@ -240,7 +357,11 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
     resetDesk();
     if (status) status.innerHTML = '<i></i> SERVICE EN ORBITE';
     cosmos.resetDispatch();
-    if (window.gsap) gsap.set('#cosmos', { clearProps: 'all' });
+    flight.progress = 0;
+    if (window.gsap) {
+      gsap.killTweensOf(page);
+      gsap.set([page, '#cosmos', '#star-rim'], { clearProps: 'all' });
+    }
   };
 }
 
@@ -307,10 +428,8 @@ function setupFinalLetter(audio, reducedMotion) {
   const caption = $('.arrival-envelope-stage__caption');
   const openRow = $('.finale__open-row');
   const flap = $('#arrival-flap');
-  const seal = $('#arrival-seal');
   const paper = $('#arrival-paper');
   const article = $('#final-letter');
-  const fragments = $$('.arrival-envelope__fragment', seal);
   let opened = false;
   let openingTimeline = null;
 
@@ -358,16 +477,14 @@ function setupFinalLetter(audio, reducedMotion) {
       clipPath: 'inset(0 0 96% 0)',
       transformOrigin: '50% 0%'
     });
-    gsap.set(fragments, { autoAlpha: 0, x: 0, y: 0, rotation: 0, scale: 1 });
 
     openingTimeline = gsap.timeline({ onComplete: finish });
+    breakSeal(openingTimeline, envelope, audio);
     openingTimeline
-      .to(seal, { scale: 0.62, rotate: 13, autoAlpha: 0, duration: 0.22, ease: 'back.in(1.8)' })
-      .to(fragments[0], { x: 18, y: -17, rotation: 52, autoAlpha: 1, duration: 0.38, ease: 'power2.out' }, '<')
-      .to(fragments[1], { x: -18, y: 8, rotation: -42, autoAlpha: 1, duration: 0.35, ease: 'power2.out' }, '<')
-      .to(fragments[2], { x: 7, y: 19, rotation: 74, autoAlpha: 1, duration: 0.34, ease: 'power2.out' }, '<')
+      .add(audio.unfold, 'crack+=0.24')
       // Past 180° the open flap leans away from the viewer, behind the paper.
-      .to(flap, { rotateX: 184, duration: 0.78, ease: 'power3.inOut', transformOrigin: '50% 0%' }, '-=0.07')
+      .to(flap, { rotateX: 184, duration: 0.85, ease: 'power2.inOut', transformOrigin: '50% 0%' }, 'crack+=0.2')
+      .to(envelope, { '--flap-shadow': 0, duration: 0.4, ease: 'none' }, 'crack+=0.2')
       .set(flap, { zIndex: 1 })
       .to(arrivalCopy, { autoAlpha: 0, duration: 0.4, ease: 'power1.out' }, '-=0.3')
       .to(paper, { yPercent: -46, duration: 0.95, ease: 'power3.out' }, '-=0.1')
@@ -397,7 +514,10 @@ function setupFinalLetter(audio, reducedMotion) {
     article.setAttribute('aria-hidden', 'true');
     arrival.hidden = false;
     if (window.gsap) {
-      gsap.set([envelope, flap, seal, paper, article, arrivalCopy, caption, openRow, ...fragments], { clearProps: 'all' });
+      gsap.set([
+        envelope, flap, paper, article, arrivalCopy, caption, openRow,
+        ...$$('.arrival-envelope__seal--lower, .arrival-envelope__disc, .wax-chip', envelope)
+      ], { clearProps: 'all' });
     }
     article.style.removeProperty('opacity');
     article.style.removeProperty('visibility');

@@ -26,7 +26,7 @@
   <div class="noise" aria-hidden="true"></div>
   <canvas id="cosmos" aria-hidden="true"></canvas>
   <div class="page-vignette" aria-hidden="true"></div>
-  <div class="dispatch-iris" id="dispatch-iris" aria-hidden="true"><span></span></div>
+  <div class="star-rim" id="star-rim" aria-hidden="true"></div>
 
   <header class="topbar">
     <a class="wordmark" href="#accueil" aria-label="Poste Céleste, accueil">
@@ -82,7 +82,7 @@
                 <div class="letter-card" id="letter-card" aria-hidden="true">
                   <div class="letter-card__top"><span>POSTE CÉLESTE</span><span>2027 / 001</span></div>
                   <div class="letter-card__rule"></div>
-                  <div class="letter-card__star">✳</div>
+                  <svg class="letter-card__star" viewBox="0 0 100 100"><polygon points="50,0 53.8,40.8 73.3,26.7 59.2,46.2 100,50 59.2,53.8 73.3,73.3 53.8,59.2 50,100 46.2,59.2 26.7,73.3 40.8,53.8 0,50 40.8,46.2 26.7,26.7 46.2,40.8"/></svg>
                   <div class="letter-card__address">À L'ATTENTION<br>DE <span id="recipient-preview">TOI</span></div>
                   <div class="letter-card__seal-note">UN MESSAGE VOYAGE JUSQU'À TOI</div>
                   <div class="letter-card__bottom"><span>COURRIER PRIORITAIRE</span><span>✦</span></div>
@@ -93,15 +93,15 @@
                 <div class="envelope__fold envelope__fold--right"></div>
                 <div class="envelope__fold envelope__fold--bottom"></div>
                 <div class="envelope__front"><span class="envelope__paper-imprint">CORRESPONDANCE<br>INTERSTELLAIRE</span></div>
-                <div class="envelope__flap"><span class="envelope__flap-mark">✳</span></div>
+                <div class="envelope__flap">
+                  <span class="envelope__flap-mark">✳</span>
+                  <div class="wax-seal wax-seal--upper" aria-hidden="true"><span class="wax-seal__disc"><i class="wax-seal__rim"></i><b class="wax-seal__symbol">✳</b></span></div>
+                </div>
                 <div class="envelope__seam" aria-hidden="true"></div>
                 <div class="envelope__postmark" aria-hidden="true"><span>31</span><i></i><small>DÉC. 26</small></div>
-                <div class="wax-seal" aria-hidden="true">
-                  <span class="wax-seal__rim"></span>
-                  <span class="wax-seal__symbol">✳</span>
-                  <i class="wax-seal__fragment wax-seal__fragment--one"></i>
-                  <i class="wax-seal__fragment wax-seal__fragment--two"></i>
-                  <i class="wax-seal__fragment wax-seal__fragment--three"></i>
+                <div class="wax-seal wax-seal--lower" aria-hidden="true">
+                  <span class="wax-seal__disc"><i class="wax-seal__rim"></i><b class="wax-seal__symbol">✳</b></span>
+                  <i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i>
                 </div>
                 <div class="envelope__monogram">PC</div>
               </div>
@@ -320,17 +320,18 @@
               <div class="arrival-envelope__fold arrival-envelope__fold--left"></div>
               <div class="arrival-envelope__fold arrival-envelope__fold--right"></div>
               <div class="arrival-envelope__fold arrival-envelope__fold--bottom"></div>
-              <div class="arrival-envelope__flap" id="arrival-flap"><span>✳</span></div>
+              <div class="arrival-envelope__flap" id="arrival-flap">
+                <span>✳</span>
+                <div class="arrival-envelope__seal arrival-envelope__seal--upper"><b class="arrival-envelope__disc">PC</b></div>
+              </div>
               <div class="arrival-envelope__front">
                 <span class="arrival-envelope__front-mark">CORRESPONDANCE<br>INTERSTELLAIRE</span>
                 <span class="arrival-envelope__front-index">PC — 31 / XII</span>
               </div>
               <div class="arrival-envelope__postmark"><b>31</b><i></i><small>DÉC. 26</small></div>
-              <div class="arrival-envelope__seal" id="arrival-seal">
-                <span>PC</span>
-                <i class="arrival-envelope__fragment arrival-envelope__fragment--a"></i>
-                <i class="arrival-envelope__fragment arrival-envelope__fragment--b"></i>
-                <i class="arrival-envelope__fragment arrival-envelope__fragment--c"></i>
+              <div class="arrival-envelope__seal arrival-envelope__seal--lower">
+                <b class="arrival-envelope__disc">PC</b>
+                <i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i>
               </div>
             </div>
             <span class="arrival-envelope-stage__caption">UN MESSAGE SCELLÉ À LA MAIN · DESTINATION : <b id="arrival-destination">TOI</b></span>
