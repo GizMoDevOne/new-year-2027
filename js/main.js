@@ -2,6 +2,7 @@ import { createCosmos } from './scene.js';
 import { createAstrolabe } from './astrolabe.js';
 import { createAudio } from './audio.js';
 import { createYearReveal } from './year-reveal.js';
+import { setupFarewell } from './farewell.js';
 
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
@@ -20,8 +21,9 @@ const WISH_ORDER = Object.keys(WISHES);
 // What the link and the visitor decide. Only readLink() and chooseWish() write
 // here; the rest of the page reads it. Without a wish, every scene keeps the
 // light it was drawn with.
+const ANYONE = 'toi';
 const appState = {
-  recipient: 'toi',
+  recipient: ANYONE,
   sender: 'Quelqu’un qui pense à toi',
   selectedWish: null,
   wishColor: null
@@ -694,9 +696,10 @@ function setupFinalLetter(audio, reducedMotion) {
 }
 
 // The names stay: they belong to the link, not to the journey.
-function setupRestart(resetEnvelope, resetFinalLetter, resetWish, yearReveal, animations) {
+function setupRestart(resetEnvelope, resetFinalLetter, resetFarewell, resetWish, yearReveal, animations) {
   $('#restart-button').addEventListener('click', () => {
     resetEnvelope();
+    resetFarewell();
     resetFinalLetter();
     resetWish();
     yearReveal.reset();
@@ -1070,7 +1073,7 @@ async function countVisit() {
 // Now and then a shooting star crosses the sky, seen and, with the sound on, heard.
 function setupShootingStars(cosmos, audio) {
   const pass = () => {
-    if (!document.hidden) {
+    if (!document.hidden && !cosmos.farewell?.isPlaying()) {
       const side = Math.random() < 0.5 ? -1 : 1;
       const length = 1.5 + Math.random() * 0.9;
       // The light is gone before its sound has died away.
@@ -1096,10 +1099,17 @@ function main() {
   countVisit();
   const resetEnvelope = setupEnvelope(audio, cosmos, reducedMotion);
   const resetFinalLetter = setupFinalLetter(audio, reducedMotion);
+  const resetFarewell = setupFarewell({
+    cosmos,
+    audio,
+    reducedMotion,
+    readName: () => (appState.recipient === ANYONE ? '' : appState.recipient),
+    readColor: () => appState.wishColor ?? '#dfc798'
+  });
   const resetWish = setupWishes(audio, astrolabe, yearReveal);
   setupShare();
   const animations = setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe);
-  setupRestart(resetEnvelope, resetFinalLetter, resetWish, yearReveal, animations);
+  setupRestart(resetEnvelope, resetFinalLetter, resetFarewell, resetWish, yearReveal, animations);
 }
 
 // The first images of a page are the slow ones: the graphics card meets the paper

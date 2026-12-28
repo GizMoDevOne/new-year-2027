@@ -64,6 +64,7 @@ export function createAudio() {
   let master = null;
   let echo = null;
   let grain = null;
+  let ambience = null;
   let sky = null;
   let mood = MOODS[0];
   let enabled = false;
@@ -85,6 +86,10 @@ export function createAudio() {
       echo = context.createConvolver();
       echo.buffer = makeEcho(context);
       echo.connect(master);
+      // The night has its own two taps, so that it can fall silent under a gesture.
+      ambience = { near: context.createGain(), away: context.createGain() };
+      ambience.near.connect(master);
+      ambience.away.connect(echo);
       grain = makeNoise(context, 1, 1);
       if (context.state !== 'running') context.resume().catch(() => undefined);
       return true;
@@ -97,7 +102,7 @@ export function createAudio() {
 
   // A place in the sky: `pan` from left to right, `far` from here (0) to lost in
   // the echo (1). Older Safari cannot pan: the sound then stays in the middle.
-  const place = (pan, far) => {
+  const place = (pan, far, night = false) => {
     const input = context.createGain();
     const near = context.createGain();
     const away = context.createGain();
@@ -106,8 +111,8 @@ export function createAudio() {
     away.gain.value = far;
     if (side) side.pan.value = pan;
     const output = side ? input.connect(side) : input;
-    output.connect(near).connect(master);
-    output.connect(away).connect(echo);
+    output.connect(near).connect(night ? ambience.near : master);
+    output.connect(away).connect(night ? ambience.away : echo);
     return { input, side };
   };
 
@@ -121,9 +126,9 @@ export function createAudio() {
     }, { once: true });
   };
 
-  const bell = (frequency, { delay = 0, length = 1.6, volume = 0.05, pan = 0, far = 0.3 } = {}) => {
+  const bell = (frequency, { delay = 0, length = 1.6, volume = 0.05, pan = 0, far = 0.3, night = false } = {}) => {
     const start = context.currentTime + delay;
-    const { input } = place(pan, far);
+    const { input } = place(pan, far, night);
     CELESTA.forEach(([ratio, level, share]) => {
       const partial = context.createOscillator();
       const envelope = context.createGain();
@@ -164,6 +169,74 @@ export function createAudio() {
     run(source, start, start + length + 0.05, Math.random());
   };
 
+  // A blow felt more than heard: a low note that falls as it dies.
+  const drum = ({ delay = 0, from, to, length, volume, far = 0.15 }) => {
+    const start = context.currentTime + delay;
+    const { input } = place(0, far);
+    const skin = context.createOscillator();
+    skin.frequency.setValueAtTime(from, start);
+    skin.frequency.exponentialRampToValueAtTime(to, start + length * 0.3);
+    input.gain.setValueAtTime(0, start);
+    input.gain.linearRampToValueAtTime(volume, start + 0.006);
+    input.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    skin.connect(input);
+    run(skin, start, start + length + 0.05);
+  };
+
+  // An orchestra in one note: three bows slightly apart, brighter as they press.
+  // `from` lets the note slide up to its pitch.
+  const swell = (frequency, { delay = 0, attack, length, volume, bright, pan = 0, far = 0.45, from = frequency }) => {
+    const start = context.currentTime + delay;
+    const end = start + length;
+    const { input } = place(pan, far);
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(Math.max(120, frequency * 0.8), start);
+    filter.frequency.exponentialRampToValueAtTime(bright, start + attack);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(160, frequency), end);
+    filter.connect(input);
+    input.gain.setValueAtTime(0, start);
+    input.gain.linearRampToValueAtTime(volume, start + attack);
+    if (length > attack * 1.5) input.gain.setTargetAtTime(volume * 0.6, start + attack, length * 0.16);
+    input.gain.linearRampToValueAtTime(0, end);
+    [-7, 0, 8].forEach((detune) => {
+      const bow = context.createOscillator();
+      bow.type = 'sawtooth';
+      bow.detune.value = detune + between(-1.5, 1.5);
+      bow.frequency.setValueAtTime(from, start);
+      if (from !== frequency) bow.frequency.exponentialRampToValueAtTime(frequency, start + attack);
+      bow.connect(filter);
+      run(bow, start, end + 0.02);
+    });
+  };
+
+  // The great bell of the new year. A real one sings a minor third; this one is
+  // tuned to a major third, to agree with the key of the sky.
+  const toll = (frequency, { delay = 0, volume, length }) => {
+    const { input } = place(0, 0.5);
+    [[0.5, 0.5, 1], [1, 0.8, 0.8], [1.25, 0.36, 0.55], [1.5, 0.3, 0.5], [2, 0.85, 0.42], [2.51, 0.3, 0.3], [3.01, 0.26, 0.22], [4.17, 0.2, 0.14], [5.43, 0.13, 0.08]].forEach(([ratio, level, share]) => {
+      const start = context.currentTime + delay;
+      const partial = context.createOscillator();
+      const envelope = context.createGain();
+      partial.frequency.value = frequency * ratio;
+      partial.detune.value = between(-3, 3);
+      envelope.gain.setValueAtTime(0, start);
+      envelope.gain.linearRampToValueAtTime(volume * level, start + 0.007);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, start + length * share);
+      partial.connect(envelope).connect(input);
+      run(partial, start, start + length * share + 0.05);
+    });
+  };
+
+  // The night steps back for a while: at once, then returns slowly.
+  const holdNight = (seconds) => {
+    [ambience.near, ambience.away].forEach(({ gain }) => {
+      gain.cancelScheduledValues(context.currentTime);
+      gain.setTargetAtTime(0.02, context.currentTime, 0.5);
+      gain.setTargetAtTime(1, context.currentTime + seconds, 2.4);
+    });
+  };
+
   // Three layers, each on its own irregular clock: they never meet twice the same way.
   const createSky = () => {
     const timers = new Set();
@@ -188,7 +261,7 @@ export function createAudio() {
     breath.type = 'lowpass';
     breath.frequency.value = 200;
     strength.gain.value = 0;
-    air.connect(breath).connect(strength).connect(place(0, 0.25).input);
+    air.connect(breath).connect(strength).connect(place(0, 0.25, true).input);
     const voices = [-0.6, 0.1, 0.65].map((pan) => {
       const pipe = context.createBiquadFilter();
       const level = context.createGain();
@@ -196,7 +269,7 @@ export function createAudio() {
       pipe.Q.value = 55;
       pipe.frequency.value = 440;
       level.gain.value = 0;
-      air.connect(pipe).connect(level).connect(place(pan, 0.7).input);
+      air.connect(pipe).connect(level).connect(place(pan, 0.7, true).input);
       return { pipe, level };
     });
     run(air, context.currentTime);
@@ -212,7 +285,7 @@ export function createAudio() {
     const sustain = (frequency, { delay, length, volume, pan }) => {
       const start = context.currentTime + delay;
       const end = start + length;
-      const { input } = place(pan, 0.5);
+      const { input } = place(pan, 0.5, true);
       const filter = context.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(mood.chords * 0.4, start);
@@ -261,7 +334,8 @@ export function createAudio() {
           length: between(2, 4),
           volume: (1.15 - far) * 0.1 / Math.sqrt(together),
           pan: Math.max(-1, Math.min(1, pan + rank * 0.18)),
-          far
+          far,
+          night: true
         });
       }
       later(twinkle, 0.35 - Math.log(1 - Math.random() * 0.95) * mood.stars);
@@ -361,6 +435,74 @@ export function createAudio() {
       bell(659.25, { length: 2.4, volume: 0.09 });
       bell(987.77, { delay: 0.22, length: 3, volume: 0.055, pan: 0.25, far: 0.5 });
     }),
+    // The last letter, folded twice: a long stroke, then the nail along the crease.
+    fold: heard(() => {
+      [0, 0.5].forEach((delay, turn) => {
+        rustle({ delay, length: 0.5, volume: 0.24, from: 1500 + turn * 400, to: 3300, q: 0.7, attack: 0.24 });
+        rustle({ delay: delay + 0.45, length: 0.09, volume: 0.3, from: 3600, to: 1900, q: 1.2, attack: 0.004 });
+      });
+    }),
+    // The seal struck into the hot wax.
+    seal: heard(() => {
+      drum({ from: 150, to: 52, length: 0.5, volume: 0.42 });
+      rustle({ length: 0.09, volume: 0.26, from: 1500, to: 500, q: 0.8, attack: 0.002 });
+    }),
+    // The letter leaves: everything climbs and presses on for `length` seconds, then
+    // stops dead. What follows is silence, and one star that waits.
+    ascend: heard((length) => {
+      holdNight(length + 5);
+      const last = length + 0.12;
+      [-0.7, 0.7].forEach((pan) => {
+        rustle({ length: last, volume: 0.34, from: 260, to: 6800, q: 1.1, attack: length, sweep: true, pan, panTo: pan * 0.2, far: 0.3 });
+      });
+      rustle({ length: last, volume: 0.5, from: 70, to: 150, q: 1.4, attack: length, sweep: true, far: 0.1 });
+      [[73.42, 146.83], [110, 220], [146.83, 293.66], [220, 440], [293.66, 587.33]].forEach(([from, frequency], rank) => {
+        swell(frequency, { from, attack: length, length: last, volume: 0.1 - rank * 0.01, bright: 3600, pan: (rank % 2 ? 0.3 : -0.3) * (rank / 2), far: 0.3 });
+      });
+      const steps = 20;
+      for (let step = 0; step < steps; step += 1) {
+        const share = step / steps;
+        bell(STARS[Math.min(9, step % 5 + Math.floor(step / 5) * 2)], {
+          delay: length * (1 - (1 - share) ** 1.8), length: 0.9, volume: 0.018 + share * 0.05, pan: (step % 2 ? 1 : -1) * (0.75 - share * 0.6), far: 0.4
+        });
+      }
+      bell(1975.53, { delay: length + 0.3, length: 1.4, volume: 0.03, far: 0.8 });
+    }),
+    // The burst, the stars that find their place from left to right, then the great
+    // bell when the name is written. js/farewell.js starts it with the flash.
+    burst: heard(() => {
+      drum({ from: 170, to: 33, length: 3.6, volume: 0.62, far: 0.12 });
+      // The same blow an octave above, and a chord struck with it, for the speakers that
+      // are too small to give the lowest notes.
+      drum({ from: 420, to: 66, length: 1.4, volume: 0.3 });
+      [196, 293.66, 392, 587.33].forEach((frequency, rank) => {
+        swell(frequency, { attack: 0.03, length: 2.6, volume: 0.07 - rank * 0.01, bright: 4200, pan: (rank - 1.5) * 0.4, far: 0.55 });
+      });
+      rustle({ length: 3.2, volume: 0.5, from: 4200, to: 170, q: 0.4, attack: 0.006, far: 0.5 });
+      [-1, 1].forEach((side) => rustle({ delay: 0.05, length: 1.9, volume: 0.13, from: 6500, to: 1200, q: 1.4, attack: 0.12, pan: side * 0.1, panTo: side, far: 0.5 }));
+      for (let spark = 0; spark < 30; spark += 1) {
+        rustle({ delay: 0.12 + 2.3 * Math.random() ** 1.6, length: between(0.02, 0.05), volume: between(0.03, 0.1), from: between(3000, 7500), to: 2600, q: 2, attack: 0.002, pan: between(-0.95, 0.95), far: between(0.2, 0.6) });
+      }
+
+      // G major, wide open, from the ground to the highest strings.
+      [[49, 0.1], [98, 0.11], [146.83, 0.085], [196, 0.08], [246.94, 0.066], [293.66, 0.058], [392, 0.05], [493.88, 0.038], [587.33, 0.034]].forEach(([frequency, volume], rank) => {
+        swell(frequency, { delay: 0.04, attack: 1.9, length: 9.5, volume, bright: 700 + frequency * 5, pan: rank ? (rank % 2 ? -0.09 : 0.09) * rank : 0, far: 0.5 });
+      });
+
+      const landing = 26;
+      for (let star = 0; star < landing; star += 1) {
+        const share = star / landing;
+        bell(STARS[Math.min(9, Math.floor(share * 7) + Math.floor(Math.random() * 3))], {
+          delay: 0.75 + share * 1.6 + between(0, 0.06), length: between(1.2, 2.2), volume: between(0.03, 0.055), pan: share * 1.6 - 0.8, far: between(0.35, 0.65)
+        });
+      }
+
+      toll(196, { delay: 2.5, volume: 0.34, length: 8 });
+      [783.99, 987.77, 1174.66, 1567.98].forEach((frequency, rank) => {
+        bell(frequency, { delay: 2.5 + rank * 0.13, length: 4.5, volume: 0.11 - rank * 0.016, pan: rank * 0.24 - 0.36, far: 0.5 });
+      });
+      toll(196, { delay: 5, volume: 0.18, length: 7 });
+    }),
     dispose() {
       enabled = false;
       window.clearTimeout(closing);
@@ -369,6 +511,7 @@ export function createAudio() {
       context = null;
       master = null;
       echo = null;
+      ambience = null;
       grain = null;
     }
   };

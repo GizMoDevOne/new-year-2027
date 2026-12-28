@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createConstellation } from './constellation.js';
 
 // The vault is a flat sheet that follows the camera, as if it were infinitely far.
 // Its unit is the tangent of the angle seen from the camera: 1 is 45 degrees aside.
@@ -159,9 +160,13 @@ const starFragmentShader = `
   }
 `;
 
+// Without WebGL the page keeps every act; `farewell` tells the last one to write the
+// name as a text.
+const NO_SKY = { update() {}, setDispatch() {}, setVoyage() {}, shoot() {}, resetDispatch() {}, resize() {}, dispose() {}, farewell: null };
+
 export function createCosmos() {
   const canvas = document.querySelector('#cosmos');
-  if (!canvas) return { update() {}, setDispatch() {}, setVoyage() {}, shoot() {}, resetDispatch() {}, resize() {}, dispose() {} };
+  if (!canvas) return NO_SKY;
 
   let renderer;
   try {
@@ -169,7 +174,7 @@ export function createCosmos() {
   } catch (error) {
     // The empty canvas stays: the star crossing still uses it as a night sheet.
     console.warn('WebGL indisponible : le ciel reste uni.', error);
-    return { update() {}, setDispatch() {}, setVoyage() {}, shoot() {}, resetDispatch() {}, resize() {}, dispose() {} };
+    return NO_SKY;
   }
 
   const scene = new THREE.Scene();
@@ -457,6 +462,15 @@ export function createCosmos() {
     uLight.value = Math.sin(Math.PI * progress) ** 0.7;
   };
 
+  // The end of the journey, moved by js/farewell.js: the stars that write the name,
+  // and what the whole sky does around them.
+  const farewell = Object.assign(createConstellation({ sparks: isSmall ? 420 : 900, reducedMotion }), {
+    hush: 0, // the night holds its breath
+    clear: 0, // the drawings of the previous acts leave
+    surge: 0 // the visitor is carried forward by the burst
+  });
+  scene.add(farewell.object);
+
   const resize = () => {
     width = window.innerWidth;
     height = window.innerHeight;
@@ -519,7 +533,7 @@ export function createCosmos() {
     // first chart, so scrolling into Act II feels like one continuous shot.
     const chapterDrift = dispatchComplete ? storyProgress * 0.7 : 0;
     const voyageTravel = easedVoyage * (dispatchComplete ? 3.2 : 1.15);
-    const targetCameraZ = reducedMotion ? 8 : 8 - easedDispatch * 18 - chapterDrift - voyageTravel - Math.sin(storyProgress * Math.PI) * (dispatchComplete ? 0.35 : 1.1);
+    const targetCameraZ = reducedMotion ? 8 : 8 - easedDispatch * 18 - chapterDrift - voyageTravel - Math.sin(storyProgress * Math.PI) * (dispatchComplete ? 0.35 : 1.1) - farewell.surge * 11;
     const targetFov = reducedMotion ? 54 : 54 + easedDispatch * 11;
     if (reducedMotion) {
       camera.position.z = targetCameraZ;
@@ -536,24 +550,28 @@ export function createCosmos() {
     sky.rotation.set(starGroup.rotation.x * 0.5, starGroup.rotation.y * 0.5, 0);
     vault.position.x = aside * (1 - midnight * 0.9) * VAULT_DISTANCE;
     vault.rotation.z = stars.rotation.z - easedStory * 0.12 - midnight * 0.55;
-    sheet.material.uniforms.uDawn.value = dawn;
+    const light = dawn * (1 - farewell.hush * 0.86);
+    const drawings = 1 - farewell.clear;
+    sheet.material.uniforms.uDawn.value = light;
     farther.forEach(({ material }) => {
       material.uniforms.uTime.value = elapsed;
-      material.uniforms.uLight.value = dawn;
+      material.uniforms.uLight.value = light;
     });
     stars.material.uniforms.uTime.value = elapsed;
-    stars.material.uniforms.uLight.value = dawn * (0.8 + easedDispatch * 0.2);
+    stars.material.uniforms.uLight.value = light * (0.8 + easedDispatch * 0.2);
     beacon.scale.setScalar(reducedMotion ? 0.82 : 0.82 + Math.sin(elapsed * 1.25) * 0.08 + easedDispatch * 0.22);
     // The destination shows only while the letter flies towards it.
     const heading = THREE.MathUtils.smoothstep(easedDispatch, 0.04, 0.3) * (1 - THREE.MathUtils.smoothstep(easedDispatch, 0.8, 0.97));
     beaconGroup.visible = heading > 0;
     beacon.material.opacity = heading * 0.96;
     beaconRing.material.opacity = heading * 0.52;
+    orbitMaterial.opacity = 0.22 * drawings;
+    navStar.material.opacity = 0.65 * drawings;
     chartGroup.scale.setScalar(1 + easedDispatch * 0.08 + Math.max(0, storyProgress - 0.7) * 0.3);
     celestialConstellations.forEach((item, index) => {
       const reveal = THREE.MathUtils.clamp((easedVoyage - item.start) / (item.end - item.start), 0, 1);
-      item.lineMaterial.opacity = reveal * (index === 1 ? 0.28 : 0.22);
-      item.nodeMaterial.opacity = reveal * 0.62;
+      item.lineMaterial.opacity = reveal * (index === 1 ? 0.28 : 0.22) * drawings;
+      item.nodeMaterial.opacity = reveal * 0.62 * drawings;
       item.group.scale.setScalar(0.94 + reveal * 0.06);
       item.group.rotation.z += (index - 1) * 0.00008 * motionFactor * frames;
     });
@@ -561,6 +579,7 @@ export function createCosmos() {
     constellationLayer.position.y = -pointer.y * 0.22;
     stars.rotation.z += 0.00006 * motionFactor * frames;
     flyMeteor(elapsed);
+    farewell.draw(elapsed, width, height, renderer.getPixelRatio());
     renderer.render(scene, camera);
   };
 
@@ -597,6 +616,7 @@ export function createCosmos() {
   });
 
   return {
+    farewell,
     update(progress) {
       storyProgress = Math.max(0, Math.min(1, progress));
     },
@@ -645,6 +665,7 @@ export function createCosmos() {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pointermove', onPointerMove);
       renderer.dispose();
+      farewell.dispose();
       canvas.removeEventListener('webglcontextrestored', paintSky);
       [stars, ...farther, sheet, painter, meteor].forEach((item) => {
         item.geometry.dispose();
