@@ -14,7 +14,7 @@ python -m http.server 8000
 
 Puis ouvrir `http://localhost:8000` dans un navigateur récent.
 
-Aucune installation npm ni étape de compilation n'est nécessaire. Une connexion Internet est requise pour charger Three.js, GSAP, ScrollTrigger et les polices depuis leurs CDN.
+Aucune installation npm ni étape de compilation n'est nécessaire. Les bibliothèques et les polices sont incluses dans le projet : la page ne charge rien depuis un serveur externe.
 
 ## Personnaliser une lettre
 
@@ -44,6 +44,9 @@ Pour modifier les quatre souhaits (titre, texte, couleur, phrase finale et azimu
 poste-celeste/
 ├── index.html
 ├── README.md
+├── assets/
+│   ├── fonts/          # Instrument Serif et DM Mono (WOFF2), licences OFL
+│   └── images/         # favicon SVG et ICO, icône Apple
 ├── css/
 │   └── style.css
 └── js/
@@ -51,14 +54,17 @@ poste-celeste/
     ├── scene.js        # ciel Three.js persistant
     ├── astrolabe.js    # instrument 3D de l'acte III
     ├── year-reveal.js  # particules 3D de l'acte IV
-    └── audio.js        # sons synthétisés avec Web Audio API
+    ├── audio.js        # sons synthétisés avec Web Audio API
+    └── vendor/         # Three.js, GSAP et ScrollTrigger, version dans le nom du fichier
 ```
 
-### Dépendances chargées depuis le HTML
+### Dépendances locales
 
-- Three.js `0.170.0` via jsDelivr et une import map.
-- GSAP `3.12.5` et ScrollTrigger via cdnjs.
-- Instrument Serif et DM Mono via Google Fonts, avec polices de repli.
+- Three.js `0.170.0` (version minifiée) dans `js/vendor/`, via une import map.
+- GSAP `3.12.5` et ScrollTrigger dans `js/vendor/`.
+- Instrument Serif et DM Mono dans `assets/fonts/`, déclarées en tête de `css/style.css`, avec polices de repli.
+
+Ne pas ajouter `scroll-behavior: smooth` sur `html` : ScrollTrigger mesurerait mal ses positions à chaque redimensionnement. Le défilement doux est demandé au clic, dans `js/main.js`.
 
 Les sons sont générés en temps réel avec la Web Audio API ; aucun fichier audio externe n'est requis. Rien ne se joue avant activation volontaire du bouton « Son ».
 
