@@ -1,4 +1,4 @@
-# Poste Céleste — édition 2027 · V8
+# Poste Céleste, édition 2027 · V8
 
 Une expérience de vœux interactive en HTML, CSS et JavaScript natifs. Cinq actes racontent l'expédition d'une lettre à travers une carte céleste, un astrolabe mécanique et une révélation de particules avant l'ouverture d'un dernier courrier personnel.
 
@@ -33,10 +33,10 @@ Pour modifier les quatre souhaits (titre, texte, couleur, phrase finale), édite
 ## Les cinq actes
 
 1. **Le bureau céleste** : enveloppe en papier CSS 3D, qui penche sous le pointeur et change de lumière. Au clic, le sceau de cire se fend, la lettre sort de sa poche, puis l'étoile imprimée s'ouvre et laisse passer vers le ciel de l'acte suivant.
-2. **La carte du voyage** — atlas SVG, trois constellations, route mesurée, courrier qui suit le tracé et journal de progression.
+2. **La carte du voyage** : planche d'atlas en SVG (projection conique, équateur, écliptique) qui reste à l'écran pendant que le défilement fait avancer le courrier. Il trace lui-même sa route, les constellations se dessinent à son passage, ses coordonnées sont lues dans la projection et un texte accompagne chacune des trois étapes. Sur petit écran, le cadre suit l'enveloppe au lieu de réduire la carte. Les textes des étapes s'éditent dans `.voyage-log`, dans `index.html`.
 3. **La fabrique à souhaits** : astrolabe Three.js en laiton patiné et acier bleui, avec limbe gradué, deux cardans et une aiguille. Les quatre boutons HTML posés sur les médaillons pilotent l'aiguille, les anneaux, l'accent coloré et la suite du récit. L'instrument s'assemble à l'arrivée, puis se démonte et laisse partir ses quatre étoiles vers l'acte IV.
 4. **La naissance de 2027** : la poussière des anneaux suit quatre étoiles jusqu'au centre, puis compose les chiffres à partir du masque typographique Instrument Serif. La scène reste à l'écran le temps de cette formation, qui suit le défilement.
-5. **La dernière lettre** — enveloppe et cire animées, puis lettre personnalisée avec signature et partage.
+5. **La dernière lettre** : enveloppe et cire animées, puis lettre personnalisée avec signature et partage.
 
 ## Architecture
 

@@ -224,7 +224,7 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
       gsap.set([
         '.envelope-wrap', '.envelope', '.envelope__flap', '.letter-card', '.hero .wax-seal--lower', '.hero .wax-seal__disc',
         '.hero .wax-chip', '.dispatch-spark', '.art-light-pool', '.envelope-shadow', '.envelope-light-reflection',
-        '.hero__copy > *', '.art-caption', '.art-coordinate', '.registration', '.orbit', '.orbit-dot', '.art-celestial-grid',
+        '.hero__copy > *', '.art-caption', '.orbit', '.orbit-dot', '.art-celestial-grid',
         '.hero__scroll-hint', '.hero .chapter-index', '.page-vignette'
       ], { clearProps: 'all' });
       if (!reducedMotion) floatEnvelope();
@@ -304,7 +304,7 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
         .to('#cosmos', { opacity: 0, duration: 0.6, ease: 'sine.inOut' }, 'dusk')
         // Pushed out of frame and back rather than faded, which is cheaper to draw.
         .to('.page-vignette', { scale: 3, duration: 0.6, ease: 'sine.inOut' }, 'dusk')
-        .to('.art-coordinate, .registration, .orbit, .orbit-dot, .art-celestial-grid, .hero__scroll-hint, .hero .chapter-index', { autoAlpha: 0, duration: 0.55, ease: 'sine.inOut' }, 'dusk')
+        .to('.orbit, .orbit-dot, .art-celestial-grid, .hero__scroll-hint, .hero .chapter-index', { autoAlpha: 0, duration: 0.55, ease: 'sine.inOut' }, 'dusk')
         .to('.letter-card', { '--lit': 1, duration: 0.7, ease: 'sine.inOut' }, 'dusk+=0.3');
 
       // 3. The star opens, the camera dives into the paper and through it.
@@ -451,7 +451,7 @@ function setupShare() {
     const url = new URL(window.location.href);
     url.hash = '';
     const shareData = {
-      title: 'Poste Céleste — Une lettre pour 2027',
+      title: 'Poste Céleste, une lettre pour 2027',
       text: 'Je t’envoie une petite lettre venue de loin pour te souhaiter une belle année 2027.',
       url: url.href
     };
@@ -600,80 +600,105 @@ function setupRestart(resetEnvelope, resetFinalLetter, astrolabe, yearReveal, an
 }
 
 
-function setupVoyageExperience(cosmos, audio, reducedMotion) {
+// The part of the scroll during which the scene of act II stays on screen: the
+// whole section on a wide screen, the track holding the chart on a small one.
+// Without a sticky scene (low screens), the time the chart takes to go by.
+function voyageRange() {
+  const section = $('#voyage');
+  const track = $('.voyage__track');
+  const box = track.offsetHeight ? track : section;
+  const bar = box === track ? parseFloat(getComputedStyle($('.voyage__scene')).top) || 0 : 0;
+  const top = box.getBoundingClientRect().top + window.scrollY - bar;
+  const length = box.offsetHeight - (window.innerHeight - bar);
+  if (length > window.innerHeight * 0.5) return { start: top, end: top + length };
+  const map = $('#star-map').getBoundingClientRect();
+  const end = map.top + window.scrollY + map.height * 0.5 - window.innerHeight * 0.3;
+  return { start: end - window.innerHeight * 0.5, end };
+}
+
+function setupVoyage(cosmos, audio, reducedMotion) {
   const map = $('#star-map');
+  const frame = $('.star-map__body');
   const route = $('#delivery-route-progress');
   const marker = $('#courier-marker');
   const fill = $('#map-progress-fill');
-  const value = $('#map-progress-value');
-  const status = $('#map-route-status');
-  const steps = $$('[data-route-step]');
-  if (!map || !route || !marker) return { update() {} };
+  const coordinates = $('#map-coordinates');
+  const constellations = $$('.constellation');
+  const steps = $$('[data-route-step]', $('.voyage-log'));
+  const routeLength = route.getTotalLength();
+  route.style.strokeDasharray = routeLength;
 
-  let routeLength = 1;
-  try {
-    routeLength = route.getTotalLength();
-    route.style.strokeDasharray = `${routeLength}`;
-    route.style.strokeDashoffset = reducedMotion ? '0' : `${routeLength}`;
-  } catch (error) {
-    console.warn('Le tracé SVG ne peut pas être mesuré dans ce navigateur.', error);
-  }
-
-  let lastStep = 0;
-  const labels = [
-    'ÉTAPE 01 / LES VEILLEURS · SOUVENIRS',
-    'ÉTAPE 02 / LA TRAVERSE · PASSAGE',
-    'ARRIVÉE / LE PORT · DEMAIN'
-  ];
-  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const moveMap = (event) => {
-    if (!finePointer || reducedMotion) return;
-    const rect = map.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
-    const y = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
-    map.style.setProperty('--map-pointer-x', `${(x * 11).toFixed(2)}px`);
-    map.style.setProperty('--map-pointer-y', `${(y * 8).toFixed(2)}px`);
+  // Same conic projection as the chart in index.html: the pole is above the
+  // frame, 12 units make one degree, hours run from right to left.
+  const pole = { x: 380, y: -700 };
+  const readCoordinates = ({ x, y }) => {
+    const hours = 12.5167 - (Math.atan2(x - pole.x, y - pole.y) + 0.2632) * 20.0033;
+    const degrees = 90 - Math.hypot(x - pole.x, y - pole.y) / 12;
+    const pair = (value, unit) => {
+      const minutes = Math.round(Math.abs(value) * 60);
+      return `${Math.floor(minutes / 60)}${unit}${String(minutes % 60).padStart(2, '0')}`;
+    };
+    return `${pair(hours, ' h ')}, ${degrees < 0 ? '−' : '+'}${pair(degrees, '° ')}′`;
   };
-  const resetMap = () => {
+
+  // The chart keeps a scale at which its names can be read. When the frame is
+  // smaller than the chart, it follows the letter, and the names written below.
+  const view = { width: 0, height: 0, scale: 1 };
+  let letter = route.getPointAtLength(0);
+  const aimChart = () => {
+    const slide = (size, length, position) => Math.min(0, Math.max(size - length * view.scale, size / 2 - position * view.scale));
+    map.style.setProperty('--chart-x', `${slide(view.width, 760, letter.x).toFixed(1)}px`);
+    map.style.setProperty('--chart-y', `${slide(view.height, 540, letter.y + 45).toFixed(1)}px`);
+  };
+  new ResizeObserver(([entry]) => {
+    view.width = entry.contentRect.width;
+    view.height = entry.contentRect.height;
+    view.scale = Math.max(view.width / 760, view.height / 540, 0.92) * 1.04;
+    map.style.setProperty('--chart-width', `${760 * view.scale}px`);
+    aimChart();
+  }).observe(frame);
+
+  const movePlanes = (event) => {
+    const rect = map.getBoundingClientRect();
+    map.style.setProperty('--map-pointer-x', `${(((event.clientX - rect.left) / rect.width - 0.5) * -18).toFixed(1)}px`);
+    map.style.setProperty('--map-pointer-y', `${(((event.clientY - rect.top) / rect.height - 0.5) * -14).toFixed(1)}px`);
+  };
+  const resetPlanes = () => {
     map.style.setProperty('--map-pointer-x', '0px');
     map.style.setProperty('--map-pointer-y', '0px');
   };
-  if (finePointer && !reducedMotion) {
-    map.addEventListener('pointermove', moveMap, { passive: true });
-    map.addEventListener('pointerleave', resetMap, { passive: true });
+  if (!reducedMotion && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    map.addEventListener('pointermove', movePlanes, { passive: true });
+    map.addEventListener('pointerleave', resetPlanes, { passive: true });
   }
 
-  const update = (rawProgress) => {
-    const progress = Math.max(0, Math.min(1, rawProgress));
-    const step = progress < 0.34 ? 0 : (progress < 0.72 ? 1 : 2);
-    map.dataset.routeStep = String(step);
-    if (fill) fill.style.width = `${progress * 100}%`;
-    if (value) value.textContent = String(Math.round(progress * 100)).padStart(2, '0');
-    if (status) status.textContent = labels[step];
+  let lastStep = -1;
+  const update = (progress) => {
+    // A moment at rest on both ends: time to look at the chart, then at the port.
+    let travelled = Math.max(0, Math.min(1, (progress - 0.05) / 0.86));
+    const step = travelled < 0.36 ? 0 : (travelled < 0.77 ? 1 : 2);
+    if (reducedMotion) travelled = [0, 0.51, 1][step];
 
-    try {
-      if (!reducedMotion) route.style.strokeDashoffset = `${routeLength * (1 - progress)}`;
-      const travelled = reducedMotion ? 0 : routeLength * progress;
-      const point = route.getPointAtLength(travelled);
-      const nextPoint = route.getPointAtLength(Math.min(routeLength, travelled + 1.5));
-      const angle = Math.atan2(nextPoint.y - point.y, nextPoint.x - point.x) * (180 / Math.PI);
-      marker.setAttribute('transform', `translate(${point.x.toFixed(2)} ${point.y.toFixed(2)}) rotate(${angle.toFixed(2)})`);
-    } catch (error) {
-      marker.style.display = 'none';
-    }
-
-    steps.forEach((item, index) => {
-      const active = index === step;
-      const passed = index < step;
-      item.classList.toggle('is-active', active);
-      item.classList.toggle('is-passed', passed);
-      if (active) item.setAttribute('aria-current', 'step');
-      else item.removeAttribute('aria-current');
-      const state = $('.voyage-log__status', item);
-      if (state) state.textContent = active ? 'EN COURS' : (passed ? 'PARCOURU' : 'À VENIR');
-    });
-
+    route.style.strokeDashoffset = routeLength * (1 - travelled);
+    letter = route.getPointAtLength(routeLength * travelled);
+    const before = route.getPointAtLength(Math.max(0, routeLength * travelled - 1));
+    const after = route.getPointAtLength(routeLength * travelled + 1);
+    const angle = Math.atan2(after.y - before.y, after.x - before.x) * (180 / Math.PI);
+    marker.setAttribute('transform', `translate(${letter.x.toFixed(1)} ${letter.y.toFixed(1)}) rotate(${angle.toFixed(1)})`);
+    aimChart();
+    coordinates.textContent = readCoordinates(letter);
+    fill.style.transform = `scaleX(${travelled.toFixed(4)})`;
     cosmos.setVoyage(progress);
+
+    if (step === lastStep) return;
+    map.dataset.routeStep = step;
+    constellations.forEach((item, index) => item.classList.toggle('is-drawn', index <= step));
+    steps.forEach((item, index) => {
+      item.classList.toggle('is-active', index === step);
+      item.classList.toggle('is-passed', index < step);
+      if (index === step) item.setAttribute('aria-current', 'step');
+      else item.removeAttribute('aria-current');
+    });
     if (step > lastStep && step > 0 && audio.isEnabled()) audio.select(step === 1 ? 1 : 3);
     lastStep = step;
   };
@@ -682,13 +707,12 @@ function setupVoyageExperience(cosmos, audio, reducedMotion) {
   return {
     update,
     reset() {
-      lastStep = 0;
       update(0);
-      resetMap();
+      resetPlanes();
     },
     destroy() {
-      map.removeEventListener('pointermove', moveMap);
-      map.removeEventListener('pointerleave', resetMap);
+      map.removeEventListener('pointermove', movePlanes);
+      map.removeEventListener('pointerleave', resetPlanes);
     }
   };
 }
@@ -696,7 +720,7 @@ function setupVoyageExperience(cosmos, audio, reducedMotion) {
 function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
   const progressFill = $('#progress-fill');
   const chapters = $$('.chapter');
-  const voyage = setupVoyageExperience(cosmos, audio, reducedMotion);
+  const voyage = setupVoyage(cosmos, audio, reducedMotion);
 
   if (!window.gsap || !window.ScrollTrigger || reducedMotion) {
     const updateProgress = () => {
@@ -704,12 +728,8 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
       progressFill.style.width = `${total > 0 ? (window.scrollY / total) * 100 : 0}%`;
       const progress = total > 0 ? window.scrollY / total : 0;
       cosmos.update(progress);
-      const section = $('#voyage');
-      if (section) {
-        const rect = section.getBoundingClientRect();
-        const travel = window.innerHeight + rect.height;
-        voyage.update(travel > 0 ? (window.innerHeight - rect.top) / travel : 0);
-      }
+      const range = voyageRange();
+      voyage.update(Math.max(0, Math.min(1, (window.scrollY - range.start) / (range.end - range.start))));
       const yearSection = $('#annee');
       if (yearSection) {
         const rect = yearSection.getBoundingClientRect();
@@ -733,7 +753,7 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
   gsap.registerPlugin(ScrollTrigger);
   gsap.set('.hero__eyebrow, .hero__title, .hero__intro, .launch-button, .hero__bottomline', { autoAlpha: 0, y: 18 });
   gsap.set('.envelope-wrap', { autoAlpha: 0, y: 22, rotate: -11, scale: 0.965 });
-  gsap.set('.hero__art .art-caption, .art-coordinate, .orbit, .orbit-dot, .art-celestial-grid', { autoAlpha: 0 });
+  gsap.set('.hero__art .art-caption, .orbit, .orbit-dot, .art-celestial-grid', { autoAlpha: 0 });
   const intro = gsap.timeline({ defaults: { ease: 'power3.out' }, delay: 0.12 });
   intro.to('.hero__eyebrow', { autoAlpha: 1, y: 0, duration: 0.7 })
     .to('.hero__title', { autoAlpha: 1, y: 0, duration: 1.05 }, '-=0.35')
@@ -744,54 +764,41 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
     .to('.orbit--one', { autoAlpha: 1, duration: 0.8 }, '-=0.78')
     .to('.orbit--two', { autoAlpha: 1, duration: 0.8 }, '-=0.62')
     .to('.orbit-dot', { autoAlpha: 1, duration: 0.35, stagger: 0.12 }, '-=0.6')
-    .to('.art-caption, .art-coordinate', { autoAlpha: 1, duration: 0.65, stagger: 0.08 }, '-=0.6')
+    .to('.art-caption', { autoAlpha: 1, duration: 0.65, stagger: 0.08 }, '-=0.6')
     .to('.envelope-wrap', { autoAlpha: 1, y: 0, rotate: -7, scale: 1, duration: 1.25, ease: 'power2.out' }, '-=1.0')
     .add(() => {
       if (!document.body.classList.contains('is-in-flight')) floatEnvelope();
     });
 
-  chapters.forEach((chapter, index) => {
-    const revealTargets = chapter.querySelectorAll('.eyebrow, .section-overline, .section-title, .body-copy, .route-note, .selected-wish, .astrolabe, .year__message, .finale__meta, .finale__arrival-copy, .arrival-envelope-stage, .finale__open-row');
-    if (index > 0) {
-      gsap.fromTo(revealTargets, { autoAlpha: 0, y: 28 }, {
-        autoAlpha: 1,
-        y: 0,
-        duration: 0.85,
-        stagger: 0.08,
-        ease: 'power2.out',
-        scrollTrigger: { trigger: chapter, start: 'top 72%', once: true }
-      });
-    }
+  // Opacity alone, never visibility: a hidden button is skipped by the Tab key,
+  // and reaching it is what scrolls its chapter into view.
+  chapters.slice(1).forEach((chapter) => {
+    gsap.fromTo(chapter.querySelectorAll('.eyebrow, .section-overline, .section-title, .body-copy, .selected-wish, .astrolabe, .year__message, .finale__meta, .finale__arrival-copy, .arrival-envelope-stage, .finale__open-row'),
+      { opacity: 0, y: 28 },
+      { opacity: 1, y: 0, duration: 0.85, stagger: 0.08, ease: 'power2.out',
+        scrollTrigger: { trigger: chapter, start: 'top 72%', once: true } }
+    );
   });
 
-  // Act II — the map behaves like a navigational instrument, not a static card.
-  // The route is measured from the real SVG path so the courier marker follows
-  // the exact curve at any viewport size.
+  // Act II: scrolling carries the letter along the route while the scene stays.
   gsap.fromTo('.star-map',
     { autoAlpha: 0, y: 34, rotateY: -4, transformPerspective: 1100 },
     { autoAlpha: 1, y: 0, rotateY: 0, duration: 1.2, ease: 'power3.out',
-      scrollTrigger: { trigger: '#voyage', start: 'top 72%', once: true } }
+      scrollTrigger: { trigger: '.star-map', start: 'top 88%', once: true } }
   );
   gsap.fromTo('.voyage-log__item',
     { x: -14 },
     { x: 0, duration: 0.72, stagger: 0.12, ease: 'power2.out',
-      scrollTrigger: { trigger: '.voyage-log', start: 'top 82%', once: true } }
+      scrollTrigger: { trigger: '.voyage-log', start: 'top 90%', once: true } }
   );
-  gsap.to('.star-map__depth--far', {
-    xPercent: 1.8, yPercent: -1.2, ease: 'none',
-    scrollTrigger: { trigger: '#voyage', start: 'top bottom', end: 'bottom top', scrub: 1 }
-  });
-  gsap.to('.star-map__depth--near', {
-    xPercent: -2.6, yPercent: 1.8, ease: 'none',
-    scrollTrigger: { trigger: '#voyage', start: 'top bottom', end: 'bottom top', scrub: 1 }
-  });
-  ScrollTrigger.create({
-    trigger: '#voyage',
-    start: 'top 72%',
-    end: 'bottom 38%',
-    onUpdate(self) { voyage.update(self.progress); },
-    onLeave() { voyage.update(1); },
-    onLeaveBack() { voyage.update(0); }
+  const journey = { progress: 0 };
+  gsap.to(journey, {
+    progress: 1, ease: 'none', onUpdate: () => voyage.update(journey.progress),
+    scrollTrigger: {
+      start: () => voyageRange().start,
+      end: () => voyageRange().end,
+      scrub: 0.5
+    }
   });
 
   // Act I -> II: the desk recedes as the visitor enters the star chart.
@@ -813,7 +820,7 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
     y: -56, scale: 0.94, rotate: 1.2, autoAlpha: 0.34, ease: 'none', immediateRender: false,
     scrollTrigger: { trigger: '#voeux', start: 'top 88%', end: 'top 24%', scrub: 1 }
   });
-  gsap.to('.voyage__copy', {
+  gsap.to('.voyage__copy, .voyage-log', {
     y: -32, autoAlpha: 0.42, ease: 'none',
     scrollTrigger: { trigger: '#voeux', start: 'top 90%', end: 'top 30%', scrub: 1 }
   });
@@ -832,8 +839,8 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
     leaving: 1, ease: 'none', onUpdate: assemble,
     scrollTrigger: { trigger: '.astrolabe-stage', start: 'center 36%', end: 'center -2%', scrub: 0.6 }
   });
-  gsap.fromTo('.astrolabe', { autoAlpha: 1 }, {
-    autoAlpha: 0, ease: 'none', immediateRender: false,
+  gsap.fromTo('.astrolabe', { opacity: 1 }, {
+    opacity: 0, ease: 'none', immediateRender: false,
     scrollTrigger: { trigger: '.astrolabe-stage', start: 'center 14%', end: 'center -14%', scrub: true }
   });
   const flyStars = setupStarFlight(astrolabe, yearReveal);
@@ -889,6 +896,22 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
   // Font loading can change line wrapping and section heights. Refresh once
   // the editorial families are ready so the chapter hand-offs stay aligned.
   document.fonts?.ready?.then(() => ScrollTrigger.refresh());
+  // ScrollTrigger skips every other rotation of a touch screen and would keep the
+  // old measures. The rule is kept here without that flaw: on touch, a small
+  // change of height is only the address bar and must not disturb the scroll.
+  ScrollTrigger.config({ autoRefreshEvents: 'visibilitychange,DOMContentLoaded,load' });
+  const measured = { width: window.innerWidth, height: window.innerHeight };
+  const measureAgain = gsap.delayedCall(0.2, () => {
+    measured.width = window.innerWidth;
+    measured.height = window.innerHeight;
+    ScrollTrigger.refresh();
+  }).pause();
+  const onResize = () => {
+    const addressBar = ScrollTrigger.isTouch && window.innerWidth === measured.width
+      && Math.abs(window.innerHeight - measured.height) < measured.height * 0.25;
+    if (!addressBar) measureAgain.restart(true);
+  };
+  window.addEventListener('resize', onResize);
 
   return {
     reset() {
@@ -898,6 +921,7 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
       ScrollTrigger.update();
     },
     destroy() {
+      window.removeEventListener('resize', onResize);
       voyage.destroy();
       ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
     }
