@@ -93,6 +93,7 @@ Les sons sont générés en temps réel avec la Web Audio API ; aucun fichier au
 - `prefers-reduced-motion` fige les mouvements décoratifs et présente directement les états essentiels.
 - Sans WebGL, l'instrument gravé en CSS et le titre « 2027 » remplacent les scènes 3D. Sans GSAP, le parcours reste complet, avec moins d'animations.
 - Les noms du lien sont affichés comme du texte, sans interprétation HTML, et coupés à 60 caractères.
+- Dans `index.html`, chaque ✳, ↗ ou ↘ est suivi de `&#xFE0E;`, qui demande le signe simple : sans lui, un téléphone peut dessiner un emoji coloré à la place.
 - Tout le parcours se fait au clavier : l'enveloppe cliquable n'est qu'un raccourci, le bouton reste la commande principale. Un lien d'évitement donne accès au contenu.
 
 ## Contrôles avant diffusion

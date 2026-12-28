@@ -46,6 +46,8 @@
   <script type="module" src="./js/main.js"></script>
 </head>
 <body>
+  <!-- &#xFE0E; after a star or an arrow asks for the plain sign: phones may draw a
+       colour emoji instead. -->
   <a class="skip-link" href="#main-content">Aller au contenu</a>
   <div class="noise" aria-hidden="true"></div>
   <canvas id="cosmos" aria-hidden="true"></canvas>
@@ -54,7 +56,7 @@
 
   <header class="topbar">
     <a class="wordmark" href="#accueil" aria-label="Poste Céleste, accueil">
-      <span class="wordmark__symbol" aria-hidden="true">✳</span>
+      <span class="wordmark__symbol" aria-hidden="true">✳&#xFE0E;</span>
       <span>POSTE CÉLESTE</span>
     </a>
     <div class="topbar__right">
@@ -87,7 +89,7 @@
           <h1 class="hero__title">Une lettre<br><em>venue de loin.</em></h1>
           <p class="hero__intro">Un petit voyage à travers les étoiles, pour déposer à ta porte quelques souhaits pour l’année qui vient.</p>
           <button class="text-link launch-button" id="launch-button" type="button">
-            <span class="text-link__icon" aria-hidden="true">↗</span>
+            <span class="text-link__icon" aria-hidden="true">↗&#xFE0E;</span>
             <span>Retirer mon courrier</span>
           </button>
           <div class="hero__bottomline">
@@ -125,14 +127,14 @@
                 <div class="envelope__fold envelope__fold--bottom"></div>
                 <div class="envelope__front"><span class="envelope__paper-imprint">CORRESPONDANCE<br>INTERSTELLAIRE</span></div>
                 <div class="envelope__flap">
-                  <span class="envelope__flap-mark">✳</span>
-                  <div class="wax-seal wax-seal--upper" aria-hidden="true"><span class="wax-seal__disc"><i class="wax-seal__rim"></i><b class="wax-seal__symbol">✳</b></span></div>
+                  <span class="envelope__flap-mark">✳&#xFE0E;</span>
+                  <div class="wax-seal wax-seal--upper" aria-hidden="true"><span class="wax-seal__disc"><i class="wax-seal__rim"></i><b class="wax-seal__symbol">✳&#xFE0E;</b></span></div>
                 </div>
                 <div class="envelope__light" aria-hidden="true"></div>
                 <div class="envelope__seam" aria-hidden="true"></div>
                 <div class="envelope__postmark" aria-hidden="true"><span>31</span><i></i><small>DÉC. 26</small></div>
                 <div class="wax-seal wax-seal--lower" aria-hidden="true">
-                  <span class="wax-seal__disc"><i class="wax-seal__rim"></i><b class="wax-seal__symbol">✳</b></span>
+                  <span class="wax-seal__disc"><i class="wax-seal__rim"></i><b class="wax-seal__symbol">✳&#xFE0E;</b></span>
                   <i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i><i class="wax-chip"></i>
                 </div>
                 <div class="envelope__monogram">PC</div>
@@ -143,7 +145,7 @@
           <span class="dispatch-spark dispatch-spark--one" aria-hidden="true"></span>
           <span class="dispatch-spark dispatch-spark--two" aria-hidden="true"></span>
           <span class="dispatch-spark dispatch-spark--three" aria-hidden="true"></span>
-          <div class="art-caption art-caption--bottom"><span class="caption-stamp">✳</span> LE COURRIER ATTEND SON DESTINATAIRE</div>
+          <div class="art-caption art-caption--bottom"><span class="caption-stamp">✳&#xFE0E;</span> LE COURRIER ATTEND SON DESTINATAIRE</div>
         </div>
       </div>
       <div class="hero__scroll-hint"><span class="scroll-hint__line"></span> DÉFILER POUR EXPLORER</div>
@@ -317,7 +319,7 @@
               <div class="arrival-envelope__shadow"></div>
               <div class="arrival-envelope__paper" id="arrival-paper">
                 <div class="arrival-envelope__paper-head"><span>POSTE CÉLESTE</span><span>2027 / 001</span></div>
-                <div class="arrival-envelope__paper-star">✳</div>
+                <div class="arrival-envelope__paper-star">✳&#xFE0E;</div>
                 <div class="arrival-envelope__paper-lines"><i></i><i></i><i></i></div>
                 <span class="arrival-envelope__paper-foot">À L’ATTENTION DE <b id="arrival-recipient">TOI</b></span>
               </div>
@@ -326,7 +328,7 @@
               <div class="arrival-envelope__fold arrival-envelope__fold--right"></div>
               <div class="arrival-envelope__fold arrival-envelope__fold--bottom"></div>
               <div class="arrival-envelope__flap" id="arrival-flap">
-                <span>✳</span>
+                <span>✳&#xFE0E;</span>
                 <div class="arrival-envelope__seal arrival-envelope__seal--upper"><b class="arrival-envelope__disc">PC</b></div>
               </div>
               <div class="arrival-envelope__front">
@@ -345,14 +347,14 @@
           <div class="finale__open-row">
             <span>ARRIVÉ À DESTINATION</span>
             <button class="text-link" id="final-open-button" type="button" aria-controls="final-letter" aria-expanded="false">
-              <span class="text-link__icon" aria-hidden="true">↗</span>
+              <span class="text-link__icon" aria-hidden="true">↗&#xFE0E;</span>
               <span>Ouvrir mon dernier courrier</span>
             </button>
           </div>
         </div>
 
         <article class="final-letter" id="final-letter" aria-hidden="true" tabindex="-1" hidden>
-          <div class="final-letter__header"><span class="final-letter__logo">✳</span><span>OBSERVATOIRE POSTAL<br>DE LA VOIE LACTÉE</span><span class="final-letter__stamp">2027<br><small>PRIORITÉ</small></span></div>
+          <div class="final-letter__header"><span class="final-letter__logo">✳&#xFE0E;</span><span>OBSERVATOIRE POSTAL<br>DE LA VOIE LACTÉE</span><span class="final-letter__stamp">2027<br><small>PRIORITÉ</small></span></div>
           <div class="final-letter__rule"></div>
           <p class="final-letter__to">À L’ATTENTION DE <strong id="recipient-name">TOI</strong>,</p>
           <h2 class="final-letter__title" tabindex="-1">Un peu de lumière<br><em>pour la suite.</em></h2>
@@ -360,15 +362,15 @@
           <p class="final-letter__body">Que les jours à venir t’apportent de la douceur quand il en faut, de l’élan quand tu en as besoin, et mille raisons de sourire. Et surtout, que cette nouvelle année te ressemble.</p>
           <p class="final-letter__wish" id="final-wish-line">Que 2027 soit une belle aventure.</p>
           <div class="final-letter__signature"><span>Avec toute mon affection,</span><strong id="sender-name">Quelqu’un qui pense à toi</strong></div>
-          <div class="final-letter__bottom"><span>ÉCRIT SOUS LES ÉTOILES</span><span class="final-letter__postmark">✳ <small>2027</small> ✳</span></div>
+          <div class="final-letter__bottom"><span>ÉCRIT SOUS LES ÉTOILES</span><span class="final-letter__postmark">✳&#xFE0E; <small>2027</small> ✳&#xFE0E;</span></div>
         </article>
 
         <div class="finale__actions">
-          <button class="text-link" id="share-button" type="button"><span class="text-link__icon" aria-hidden="true">↗</span><span>Partager cette lettre</span></button>
+          <button class="text-link" id="share-button" type="button"><span class="text-link__icon" aria-hidden="true">↗&#xFE0E;</span><span>Partager cette lettre</span></button>
           <button class="text-link" id="copy-button" type="button"><span>Copier le lien</span></button>
           <button class="restart-button" id="restart-button" type="button">RECOMMENCER LE VOYAGE ↺</button>
         </div>
-        <p class="finale__signoff">FIN DE TRANSMISSION <span>✳</span></p>
+        <p class="finale__signoff">FIN DE TRANSMISSION <span>✳&#xFE0E;</span></p>
       </div>
       <div class="chapter-index"><span>05</span><i></i><span>05</span></div>
     </section>
