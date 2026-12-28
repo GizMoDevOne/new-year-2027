@@ -348,8 +348,8 @@ export function createYearReveal({ wishes, onConverge, onForm }) {
       set('aStream', ...streamColors[nearestStar].toArray());
       set('aGrain',
         cell * (edge ? 0.86 + Math.random() * 0.2 : 0.62 + Math.random() * 0.62),
-        edge ? 0.92 + Math.random() * 0.12 : 0.34 + Math.random() * 0.46,
-        0.68 + Math.random() * 0.32);
+        edge ? 0.92 + Math.random() * 0.12 : 0.42 + Math.random() * 0.46,
+        0.88 + Math.random() * 0.12);
     });
 
     if (points) {

@@ -11,10 +11,10 @@ const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)]
 // the flying stars in index.html. The scenes receive them from here: a colour or
 // a bearing is written nowhere else.
 const WISHES = {
-  joie: { title: 'JOIE', azimuth: 0, color: '#dfc798', description: 'Des éclats de rire et des bonheurs minuscules, souvent et sans raison.', line: 'Je te souhaite une année qui déborde de joie.' },
-  amour: { title: 'AMOUR', azimuth: 90, color: '#c98380', description: 'Des liens qui grandissent, des présences qui réchauffent et des élans partagés.', line: 'Je te souhaite une année pleine d’amour et de belles rencontres.' },
-  serenite: { title: 'SÉRÉNITÉ', azimuth: 180, color: '#8ea7b5', description: 'Du calme au bon moment, de l’espace pour respirer et la confiance d’avancer.', line: 'Je te souhaite une année douce, paisible et lumineuse.' },
-  aventure: { title: 'AVENTURE', azimuth: 270, color: '#a4b489', description: 'Des chemins nouveaux, des projets qui prennent vie et quelques détours merveilleux.', line: 'Je te souhaite une année riche en découvertes et en aventures.' }
+  joie: { title: 'JOIE', azimuth: 0, color: '#ffbf3f', description: 'Des éclats de rire et des bonheurs minuscules, souvent et sans raison.', line: 'Je te souhaite une année qui déborde de joie.' },
+  amour: { title: 'AMOUR', azimuth: 90, color: '#ff5266', description: 'Des liens qui grandissent, des présences qui réchauffent et des élans partagés.', line: 'Je te souhaite une année pleine d’amour et de belles rencontres.' },
+  serenite: { title: 'SÉRÉNITÉ', azimuth: 180, color: '#4fb4ff', description: 'Du calme au bon moment, de l’espace pour respirer et la confiance d’avancer.', line: 'Je te souhaite une année douce, paisible et lumineuse.' },
+  aventure: { title: 'AVENTURE', azimuth: 270, color: '#52d99a', description: 'Des chemins nouveaux, des projets qui prennent vie et quelques détours merveilleux.', line: 'Je te souhaite une année riche en découvertes et en aventures.' }
 };
 const WISH_ORDER = Object.keys(WISHES);
 

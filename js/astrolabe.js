@@ -539,7 +539,7 @@ export function createAstrolabe({ wishes, onAim }) {
   const light = (delta) => {
     const ease = reducedMotion ? 1 : 1 - Math.exp(-delta * 5);
     stations.forEach((station) => {
-      const target = station.key === selectedKey ? 1 : (station.key === hoveredKey ? 0.6 : 0.26);
+      const target = station.key === selectedKey ? 1 : (station.key === hoveredKey ? 0.75 : 0.45);
       station.glow += (Math.max(target, apart * 1.6) - station.glow) * ease;
       station.star.material.emissiveIntensity = station.glow * 0.8;
       station.glass.material.emissiveIntensity = station.key === selectedKey ? station.glow * 0.045 : 0;
