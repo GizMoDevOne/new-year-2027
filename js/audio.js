@@ -357,9 +357,39 @@ export function createAudio() {
     playing.clear();
   };
 
+  const wake = () => {
+    window.clearTimeout(closing);
+    if (!ensureContext()) return false;
+    try {
+      sky ??= createSky();
+      master.gain.setTargetAtTime(LOUDNESS, context.currentTime, 0.05);
+      return true;
+    } catch (error) {
+      console.warn('L’ambiance sonore n’a pas pu être démarrée.', error);
+      return false;
+    }
+  };
+  // The sky is taken down, not only muted: its clocks would go on without it and
+  // play all their notes at once on the way back.
+  const sleep = () => {
+    window.clearTimeout(closing);
+    master.gain.setTargetAtTime(0, context.currentTime, 0.16);
+    closing = window.setTimeout(() => {
+      hush();
+      context.suspend().catch(() => undefined);
+    }, 1000);
+  };
+
+  // A page nobody looks at keeps quiet.
+  const onVisibilityChange = () => {
+    if (!enabled) return;
+    if (document.hidden) sleep(); else wake();
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
   // Nothing is ever created for a visitor who left the sound off.
   const heard = (sound) => (...values) => {
-    if (!enabled || !ensureContext()) return;
+    if (!enabled || document.hidden || !ensureContext()) return;
     try {
       sound(...values);
     } catch (error) {
@@ -369,24 +399,10 @@ export function createAudio() {
 
   return {
     toggle() {
-      window.clearTimeout(closing);
       if (enabled) {
         enabled = false;
-        master.gain.setTargetAtTime(0, context.currentTime, 0.16);
-        closing = window.setTimeout(() => {
-          hush();
-          context.suspend().catch(() => undefined);
-        }, 1000);
-        return false;
-      }
-      if (!ensureContext()) return false;
-      try {
-        sky ??= createSky();
-        master.gain.setTargetAtTime(LOUDNESS, context.currentTime, 0.05);
-        enabled = true;
-      } catch (error) {
-        console.warn('L’ambiance sonore n’a pas pu être démarrée.', error);
-      }
+        sleep();
+      } else enabled = wake();
       return enabled;
     },
     isEnabled() { return enabled; },
@@ -505,6 +521,7 @@ export function createAudio() {
     }),
     dispose() {
       enabled = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.clearTimeout(closing);
       hush();
       if (context && context.state !== 'closed') context.close().catch(() => undefined);
