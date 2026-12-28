@@ -1048,6 +1048,25 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
   };
 }
 
+// One visit for each loading of the page, once it is really on screen: a tab opened
+// in the background waits. Without PHP on the server, the footer stays as it was.
+async function countVisit() {
+  if (document.hidden) {
+    document.addEventListener('visibilitychange', countVisit, { once: true });
+    return;
+  }
+  try {
+    const response = await fetch('./views.php', { method: 'POST' });
+    const total = await response.text();
+    if (!response.ok || !/^\d+$/.test(total)) return;
+    const label = $('#view-count');
+    label.textContent = Number(total).toLocaleString('fr-FR');
+    label.hidden = false;
+  } catch {
+    // Offline or opened as a file: there is nothing to count.
+  }
+}
+
 // Now and then a shooting star crosses the sky, seen and, with the sound on, heard.
 function setupShootingStars(cosmos, audio) {
   const pass = () => {
@@ -1074,6 +1093,7 @@ function main() {
   setupAnchors(reducedMotion);
   setupAudio(audio);
   setupShootingStars(cosmos, audio);
+  countVisit();
   const resetEnvelope = setupEnvelope(audio, cosmos, reducedMotion);
   const resetFinalLetter = setupFinalLetter(audio, reducedMotion);
   const resetWish = setupWishes(audio, astrolabe, yearReveal);
