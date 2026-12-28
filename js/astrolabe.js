@@ -1,12 +1,7 @@
 import * as THREE from 'three';
 
-// `pose` is where the two gimbals come to rest, in radians: one figure per wish.
-const WISHES = {
-  joie: { azimuth: 0, color: '#dfc798', pose: [0.62, -0.5] },
-  amour: { azimuth: 90, color: '#c98380', pose: [-0.5, 0.74] },
-  serenite: { azimuth: 180, color: '#8ea7b5', pose: [0.4, 0.46] },
-  aventure: { azimuth: 270, color: '#a4b489', pose: [-0.7, -0.62] }
-};
+// Where the two gimbals come to rest, in radians: one figure per wish, in order.
+const POSES = [[0.62, -0.5], [-0.5, 0.74], [0.4, 0.46], [-0.7, -0.62]];
 const WAITING_POSE = [0.54, 0.6];
 
 // World units. Every ring fits inside the hollow of the next one, so the gimbals
@@ -250,13 +245,14 @@ function makeRoom(renderer) {
  * move on their own and answer the choice of the visitor. The HTML buttons lie
  * on the medallions: type, focus and touch targets stay native.
  *
+ * `wishes` gives the azimuth in degrees and the colour of each star, by name.
  * `onAim(degrees, locked)` follows the needle, for the azimuth on the readout.
  */
-export function createAstrolabe({ onAim } = {}) {
+export function createAstrolabe({ wishes, onAim }) {
   const canvas = document.querySelector('#astrolabe-canvas');
   const host = document.querySelector('#astrolabe');
   const flat = {
-    select(key) { if (WISHES[key]) onAim?.(WISHES[key].azimuth, true); },
+    select(key) { onAim?.(wishes[key].azimuth, true); },
     hover() {},
     reset() {},
     setApart() {},
@@ -415,7 +411,7 @@ export function createAstrolabe({ onAim } = {}) {
   paintLater(bezelMetal, 'brass', [0.42, MEDALLION], 1024);
   const bezel = makeBand([0.42, MEDALLION], 0.12);
   const starGeometry = makeFacetedStar(0.22, 0.09);
-  const stations = Object.entries(WISHES).map(([key, { azimuth, color }]) => {
+  const stations = Object.entries(wishes).map(([key, { azimuth, color }], rank) => {
     const angle = THREE.MathUtils.degToRad(azimuth);
     const group = new THREE.Group();
     group.position.set(Math.sin(angle) * STATION, Math.cos(angle) * STATION, 0.12);
@@ -429,7 +425,7 @@ export function createAstrolabe({ onAim } = {}) {
     star.position.set(0, 0.09, 0.08);
     group.add(new THREE.Mesh(bezel, bezelMetal), glass, star);
     limb.add(group);
-    return { key, group, glass, star, glow: 0 };
+    return { key, azimuth, color, pose: POSES[rank], group, glass, star, glow: 0 };
   });
 
   // Angles in radians. The needle is under-damped: it overshoots and hesitates
@@ -505,7 +501,7 @@ export function createAstrolabe({ onAim } = {}) {
           // Straight above the star, which hides the reflection on the enamel.
           starlight.position.copy(station.group.position).setZ(0.7);
           starlight.position.y += 0.09;
-          starlight.color.set(WISHES[litKey].color);
+          starlight.color.set(station.color);
         }
       }
     } else if (litKey) {
@@ -639,8 +635,7 @@ export function createAstrolabe({ onAim } = {}) {
 
   return {
     select(key) {
-      if (!WISHES[key]) return;
-      const { azimuth, pose: [middlePose, innerPose] } = WISHES[key];
+      const { azimuth, pose: [middlePose, innerPose] } = stations.find((station) => station.key === key);
       const bearing = -THREE.MathUtils.degToRad(azimuth);
       const { needle: hand, slider: scale, middle: outside, inner: inside } = parts;
       const changed = selectedKey !== key;

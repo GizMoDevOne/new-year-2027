@@ -6,6 +6,20 @@
   <meta name="theme-color" content="#101a27">
   <meta name="description" content="Une lettre venue de loin pour te souhaiter une merveilleuse année 2027.">
   <title>Poste Céleste, courrier nº 2027.001</title>
+  <!-- Preview of the link in messages. Once online, og:image needs the full address
+       of the page (https://...). No og:url nor canonical link: both would point to
+       the page without the names of its reader and its author. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Poste Céleste">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Une lettre venue de loin t’attend">
+  <meta property="og:description" content="Un petit voyage à travers les étoiles, jusqu’à quelques mots écrits pour toi.">
+  <meta property="og:image" content="./assets/images/share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Une enveloppe ivoire scellée de cire rouge, dans un ciel de nuit">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./assets/images/favicon.ico" sizes="32x32">
   <link rel="icon" href="./assets/images/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="./assets/images/apple-touch-icon.png">
@@ -34,7 +48,7 @@
       <span>POSTE CÉLESTE</span>
     </a>
     <div class="topbar__right">
-      <span class="dispatch-status"><i></i> SERVICE EN ORBITE</span>
+      <span class="dispatch-status"><i></i> <span id="dispatch-status">SERVICE EN ORBITE</span></span>
       <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="false" aria-label="Activer l’ambiance sonore">
         <span class="sound-toggle__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span class="sound-toggle__label">SON OFF</span>
@@ -50,10 +64,10 @@
 
   <main id="main-content" tabindex="-1">
     <div class="star-flight" id="star-flight" aria-hidden="true">
-      <svg color="#dfc798"><use href="#facet-star"/></svg>
-      <svg color="#c98380"><use href="#facet-star"/></svg>
-      <svg color="#8ea7b5"><use href="#facet-star"/></svg>
-      <svg color="#a4b489"><use href="#facet-star"/></svg>
+      <svg><use href="#facet-star"/></svg>
+      <svg><use href="#facet-star"/></svg>
+      <svg><use href="#facet-star"/></svg>
+      <svg><use href="#facet-star"/></svg>
     </div>
     <!-- ACTE 01 : LE BUREAU CÉLESTE -->
     <section class="chapter hero" id="accueil" data-chapter="01" tabindex="-1">
@@ -271,7 +285,7 @@
         </div>
         <p class="year__message">Une nouvelle année. De nouvelles histoires.<br>Et encore tant de beaux moments à partager.</p>
         <div class="year__constellation" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><i></i></div>
-        <a class="text-link year__continue" href="#lettre"><span class="text-link__icon">↘</span><span>Lire la dernière lettre</span></a>
+        <a class="text-link year__continue" href="#lettre"><span class="text-link__icon" aria-hidden="true">↘</span><span>Lire la dernière lettre</span></a>
       </div>
       <div class="chapter-index"><span>04</span><i></i><span>05</span></div>
     </section>
@@ -340,7 +354,8 @@
         </article>
 
         <div class="finale__actions">
-          <button class="text-link share-button" id="share-button" type="button"><span class="text-link__icon">↗</span><span>Partager cette lettre</span></button>
+          <button class="text-link" id="share-button" type="button"><span class="text-link__icon" aria-hidden="true">↗</span><span>Partager cette lettre</span></button>
+          <button class="text-link" id="copy-button" type="button"><span>Copier le lien</span></button>
           <button class="restart-button" id="restart-button" type="button">RECOMMENCER LE VOYAGE ↺</button>
         </div>
         <p class="finale__signoff">FIN DE TRANSMISSION <span>✳</span></p>

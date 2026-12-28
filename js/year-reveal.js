@@ -23,6 +23,7 @@ const FORM = [0.58, 0.9];
 const BORN = 0.86;
 const SWIRL = 1.7;
 const CAMERA_Z = 12;
+const CHAMPAGNE = '#dfc798'; // the light of the scene when no wish was made
 
 const glsl = (value) => value.toFixed(4);
 
@@ -93,8 +94,9 @@ const fragmentShader = `
  * Act IV: the dust of the armillary rings follows four stars to one point, then
  * writes the year 2027 grain by grain. The section is held on screen meanwhile.
  * The HTML heading remains the accessible fallback if WebGL is unavailable.
+ * `wishes` gives the azimuth in degrees and the colour of each of the stars.
  */
-export function createYearReveal({ onConverge, onForm } = {}) {
+export function createYearReveal({ wishes, onConverge, onForm }) {
   const host = document.querySelector('#year-stage');
   const canvas = document.querySelector('#year-canvas');
   if (!host || !canvas) return NOOP;
@@ -158,7 +160,7 @@ export function createYearReveal({ onConverge, onForm } = {}) {
   const sourceStars = [];
   const starRadius = 0.21;
   const starGeometry = makeFacetedStar(starRadius, 0.05);
-  const starColors = ['#dfc798', '#c98380', '#8ea7b5', '#a4b489'];
+  const starColors = Object.values(wishes).map(({ color }) => color);
   starColors.forEach((color, index) => {
     const group = new THREE.Group();
     const material = new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, opacity: 0.95 });
@@ -173,7 +175,7 @@ export function createYearReveal({ onConverge, onForm } = {}) {
   });
 
   // The meeting sends out a hairline wavefront in the plane of the orbits.
-  const waveMaterial = new THREE.LineBasicMaterial({ color: '#dfc798', transparent: true, opacity: 0, depthWrite: false });
+  const waveMaterial = new THREE.LineBasicMaterial({ color: CHAMPAGNE, transparent: true, opacity: 0, depthWrite: false });
   const wave = new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints(
       Array.from({ length: 160 }, (_, point) => {
@@ -191,7 +193,7 @@ export function createYearReveal({ onConverge, onForm } = {}) {
   let stageHeight = 0;
   let unit = 1; // CSS pixels per world unit
   let ringRadius = 1;
-  const accent = new THREE.Color('#dfc798');
+  const accent = new THREE.Color(CHAMPAGNE);
   const brassTint = new THREE.Color('#b99a65');
   let targetProgress = reducedMotion ? 1 : 0;
   let easedProgress = targetProgress;
@@ -224,8 +226,8 @@ export function createYearReveal({ onConverge, onForm } = {}) {
     blending: THREE.AdditiveBlending
   });
 
-  // Same bearings as the four wishes on the astrolabe: 000°, 090°, 180°, 270°.
-  const starBearings = [Math.PI / 2, 0, -Math.PI / 2, Math.PI];
+  // Azimuths run clockwise from the top, angles the other way from the right.
+  const starBearings = Object.values(wishes).map(({ azimuth }) => THREE.MathUtils.degToRad(90 - azimuth));
 
   const starScale = (index) => (index === chosenStar ? 1.55 : 1.15);
   const placeStar = (index, flight) => {
@@ -477,10 +479,10 @@ export function createYearReveal({ onConverge, onForm } = {}) {
     setProgress(progress) {
       if (!reducedMotion) targetProgress = clamp01(progress);
     },
-    // `chosen`: rank of the selected star, or nothing before any choice.
-    setAccent(color, chosen = -1) {
-      accent.set(color);
-      chosenStar = chosen;
+    // `rank` of the selected star; before any choice, null and -1.
+    setAccent(color, rank) {
+      accent.set(color ?? CHAMPAGNE);
+      chosenStar = rank;
     },
     // Where a star waits before the convergence, in viewport pixels.
     locateStar(index) {

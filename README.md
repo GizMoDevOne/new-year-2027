@@ -28,7 +28,7 @@ Les valeurs sont insérées avec `textContent`, normalisées et limitées en lon
 
 Pour modifier le texte de la lettre, éditer les paragraphes de `#final-letter` dans `index.html`.
 
-Pour modifier les quatre souhaits (titre, texte, couleur, phrase finale), éditer l'objet `wishData` au début de `js/main.js`. L'azimut et la couleur des étoiles en 3D se règlent dans `WISHES`, au début de `js/astrolabe.js`.
+Pour modifier les quatre souhaits (titre, azimut, couleur, texte, phrase finale), éditer l'objet `WISHES` au début de `js/main.js` : l'astrolabe, les étoiles et les particules reçoivent leurs réglages de là. Les textes affichés avant tout choix sont ceux de `index.html`, et « Recommencer » les remet en place.
 
 ## Les cinq actes
 
@@ -36,7 +36,7 @@ Pour modifier les quatre souhaits (titre, texte, couleur, phrase finale), édite
 2. **La carte du voyage** : planche d'atlas en SVG (projection conique, équateur, écliptique) qui reste à l'écran pendant que le défilement fait avancer le courrier. Il trace lui-même sa route, les constellations se dessinent à son passage, ses coordonnées sont lues dans la projection et un texte accompagne chacune des trois étapes. Sur petit écran, le cadre suit l'enveloppe au lieu de réduire la carte. Les textes des étapes s'éditent dans `.voyage-log`, dans `index.html`.
 3. **La fabrique à souhaits** : astrolabe Three.js en laiton patiné et acier bleui, avec limbe gradué, deux cardans et une aiguille. Les quatre boutons HTML posés sur les médaillons pilotent l'aiguille, les anneaux, l'accent coloré et la suite du récit. L'instrument s'assemble à l'arrivée, puis se démonte et laisse partir ses quatre étoiles vers l'acte IV.
 4. **La naissance de 2027** : la poussière des anneaux suit quatre étoiles jusqu'au centre, puis compose les chiffres à partir du masque typographique Instrument Serif. La scène reste à l'écran le temps de cette formation, qui suit le défilement.
-5. **La dernière lettre** : enveloppe et cire animées, puis lettre personnalisée avec signature et partage.
+5. **La dernière lettre** : enveloppe et cire animées, puis lettre personnalisée avec signature, partage natif quand le navigateur le propose et copie du lien.
 
 ## Architecture
 
@@ -46,7 +46,7 @@ poste-celeste/
 ├── README.md
 ├── assets/
 │   ├── fonts/          # Instrument Serif et DM Mono (WOFF2), licences OFL
-│   └── images/         # favicon SVG et ICO, icône Apple
+│   └── images/         # favicon SVG et ICO, icône Apple, image d'aperçu du lien
 ├── css/
 │   └── style.css
 └── js/
@@ -57,6 +57,16 @@ poste-celeste/
     ├── audio.js        # sons synthétisés avec Web Audio API
     └── vendor/         # Three.js, GSAP et ScrollTrigger, version dans le nom du fichier
 ```
+
+### État de l'application
+
+Les noms lus dans le lien et le souhait choisi vivent dans un seul objet, `appState`, dans `js/main.js` :
+
+```js
+{ recipient: 'Camille', sender: 'Thomas', selectedWish: 'serenite', wishColor: '#8ea7b5' }
+```
+
+Seules `readLink()` et `chooseWish()` y écrivent. `chooseWish()` met aussi à jour tout ce qui en dépend (boutons, textes, teinte de la page, astrolabe, particules, phrase finale) ; appelée sans souhait, elle remet l'ensemble dans l'état d'une première visite.
 
 ### Dépendances locales
 
@@ -97,10 +107,20 @@ Le rendu animé n'a pas pu être contrôlé visuellement dans le navigateur de l
 2. ouvrir le courrier initial et vérifier le passage vers la carte ;
 3. parcourir les trois étapes de la route ;
 4. sélectionner successivement les quatre souhaits et vérifier leur propagation jusqu'à 2027 et à la lettre ;
-5. ouvrir la dernière lettre, la partager puis recommencer ;
+5. ouvrir la dernière lettre, la partager, copier son lien puis recommencer ;
 6. refaire le parcours avec le son désactivé et avec `prefers-reduced-motion` activé ;
 7. vérifier qu'aucun contenu ne déborde en largeur sur un écran mobile.
 
 ## Publication
 
 Le projet est statique : il peut être publié tel quel sur GitHub Pages, Netlify, Vercel ou tout hébergement de fichiers statiques. Utiliser une URL HTTPS pour bénéficier du partage natif et de l'accès au presse-papiers sur les navigateurs qui l'exigent.
+
+### Aperçu du lien dans les messageries
+
+Le titre, la phrase et l'image affichés quand on envoie le lien se trouvent dans les balises `og:` en tête de `index.html` ; l'image est `assets/images/share.jpg` (1200 × 630). Une fois l'adresse du site connue, remplacer la valeur de `og:image` par l'adresse complète :
+
+```html
+<meta property="og:image" content="https://monsite.fr/assets/images/share.jpg">
+```
+
+Beaucoup de messageries n'affichent pas l'image sans cela. Ne pas ajouter `og:url` ni de lien canonique : ils désigneraient la page sans les noms du destinataire et de l'expéditeur.

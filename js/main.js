@@ -6,37 +6,73 @@ import { createYearReveal } from './year-reveal.js';
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
 
-const wishData = {
-  joie: { title: 'JOIE', description: 'Des éclats de rire et des bonheurs minuscules, souvent et sans raison.', line: 'Je te souhaite une année qui déborde de joie.', color: '#dfc798' },
-  amour: { title: 'AMOUR', description: 'Des liens qui grandissent, des présences qui réchauffent et des élans partagés.', line: 'Je te souhaite une année pleine d’amour et de belles rencontres.', color: '#c98380' },
-  serenite: { title: 'SÉRÉNITÉ', description: 'Du calme au bon moment, de l’espace pour respirer et la confiance d’avancer.', line: 'Je te souhaite une année douce, paisible et lumineuse.', color: '#8ea7b5' },
-  aventure: { title: 'AVENTURE', description: 'Des chemins nouveaux, des projets qui prennent vie et quelques détours merveilleux.', line: 'Je te souhaite une année riche en découvertes et en aventures.', color: '#a4b489' }
+// The four wishes, clockwise from the north, in the order of the buttons and of
+// the flying stars in index.html. The scenes receive them from here: a colour or
+// a bearing is written nowhere else.
+const WISHES = {
+  joie: { title: 'JOIE', azimuth: 0, color: '#dfc798', description: 'Des éclats de rire et des bonheurs minuscules, souvent et sans raison.', line: 'Je te souhaite une année qui déborde de joie.' },
+  amour: { title: 'AMOUR', azimuth: 90, color: '#c98380', description: 'Des liens qui grandissent, des présences qui réchauffent et des élans partagés.', line: 'Je te souhaite une année pleine d’amour et de belles rencontres.' },
+  serenite: { title: 'SÉRÉNITÉ', azimuth: 180, color: '#8ea7b5', description: 'Du calme au bon moment, de l’espace pour respirer et la confiance d’avancer.', line: 'Je te souhaite une année douce, paisible et lumineuse.' },
+  aventure: { title: 'AVENTURE', azimuth: 270, color: '#a4b489', description: 'Des chemins nouveaux, des projets qui prennent vie et quelques détours merveilleux.', line: 'Je te souhaite une année riche en découvertes et en aventures.' }
+};
+const WISH_ORDER = Object.keys(WISHES);
+
+// What the link and the visitor decide. Only readLink() and chooseWish() write
+// here; the rest of the page reads it. Without a wish, every scene keeps the
+// light it was drawn with.
+const appState = {
+  recipient: 'toi',
+  sender: 'Quelqu’un qui pense à toi',
+  selectedWish: null,
+  wishColor: null
 };
 
+// Without the marks that would break a line or reverse the text around the name.
+// Spread first: cutting the string itself could leave half an emoji.
 function safeName(value, fallback) {
-  if (!value) return fallback;
-  return value.trim().replace(/[<>`]/g, '').replace(/'/g, '’').slice(0, 36) || fallback;
+  const name = (value ?? '')
+    .replace(/[<>`\p{Bidi_Control}]/gu, '')
+    .replace(/\p{Cc}+/gu, ' ')
+    .replace(/'/g, '’')
+    .trim();
+  return [...name].slice(0, 60).join('') || fallback;
 }
 
+let lastToast = '';
 function showToast(message) {
   const toast = $('#toast');
-  if (!toast) return;
-  toast.textContent = message;
+  // Some screen readers keep quiet when the same sentence comes twice in a row.
+  lastToast = message === lastToast ? `${message}\u00A0` : message;
+  toast.textContent = lastToast;
   toast.classList.add('is-visible');
   window.clearTimeout(showToast.timeoutId);
-  showToast.timeoutId = window.setTimeout(() => toast.classList.remove('is-visible'), 2600);
+  showToast.timeoutId = window.setTimeout(() => {
+    toast.classList.remove('is-visible');
+    showToast.timeoutId = window.setTimeout(() => { toast.textContent = ''; }, 300);
+  }, 4000);
 }
 
-function setupPersonalization() {
+// index.html holds the texts of a letter nobody has touched: they are read once,
+// and put back by the restart.
+function keepTexts(...elements) {
+  const texts = elements.map((element) => element.textContent);
+  return () => elements.forEach((element, index) => { element.textContent = texts[index]; });
+}
+
+function readLink() {
   const params = new URLSearchParams(window.location.search);
-  const recipient = safeName(params.get('to'), 'toi');
-  const sender = safeName(params.get('from'), 'Quelqu’un qui pense à toi');
-  const displayRecipient = recipient.toLocaleUpperCase('fr-FR');
+  appState.recipient = safeName(params.get('to'), appState.recipient);
+  appState.sender = safeName(params.get('from'), appState.sender);
+}
+
+function showNames() {
+  const displayRecipient = appState.recipient.toLocaleUpperCase('fr-FR');
   $('#recipient-preview').textContent = displayRecipient;
+  $('#letter-card').classList.toggle('has-long-name', displayRecipient.length > 30);
   $('#arrival-recipient').textContent = displayRecipient;
   $('#arrival-destination').textContent = displayRecipient;
   $('#recipient-name').textContent = displayRecipient;
-  $('#sender-name').textContent = sender;
+  $('#sender-name').textContent = appState.sender;
 }
 
 // Smooth scrolling is asked for here, never through CSS: with a global
@@ -170,13 +206,16 @@ function createStarCrossing(star) {
 
 function setupEnvelope(audio, cosmos, reducedMotion) {
   const button = $('#launch-button');
+  const buttonLabel = $('span:last-child', button);
   const wrap = $('#envelope-wrap');
   const assembly = $('#envelope-assembly');
   const stage = $('.hero__art');
   const voyage = $('#voyage');
   const page = $('#main-content');
   const crossing = createStarCrossing($('.letter-card__star'));
-  const status = $('.dispatch-status');
+  const status = $('#dispatch-status');
+  const resetLabel = keepTexts(buttonLabel);
+  const resetStatus = keepTexts(status);
   let launched = false;
   let landed = false;
   let deskVisible = true;
@@ -213,7 +252,7 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
     }
     button.disabled = false;
     button.removeAttribute('aria-disabled');
-    button.querySelector('span:last-child').textContent = 'Retirer mon courrier';
+    resetLabel();
     stage.classList.remove('is-dispatching');
     document.body.classList.remove('is-in-flight');
     wrap.classList.remove('is-open');
@@ -239,10 +278,11 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
   new IntersectionObserver((entries) => {
     deskVisible = entries.at(-1).isIntersecting;
     tidyDesk();
+    if (deskVisible && !launched) resetStatus();
   }, { rootMargin: '-2px 0px' }).observe($('#accueil'));
 
   const land = ({ crossed = false } = {}) => {
-    if (status) status.innerHTML = '<i></i> POSITION : ORBITE 02';
+    status.textContent = 'POSITION : ORBITE 02';
     voyage.focus({ preventScroll: true });
     // Only ever carry the visitor forward: someone who scrolled on during the
     // flight must not be pulled back.
@@ -267,10 +307,10 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
     launched = true;
     button.disabled = true;
     button.setAttribute('aria-disabled', 'true');
-    button.querySelector('span:last-child').textContent = 'COURRIER EN DISTRIBUTION';
+    buttonLabel.textContent = 'COURRIER EN DISTRIBUTION';
     stage.classList.add('is-dispatching');
     document.body.classList.add('is-in-flight');
-    if (status) status.innerHTML = '<i></i> COURRIER EN ROUTE';
+    status.textContent = 'COURRIER EN ROUTE';
     resetTilt();
     audio.dispatch();
 
@@ -354,7 +394,7 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
 
   return () => {
     resetDesk();
-    if (status) status.innerHTML = '<i></i> SERVICE EN ORBITE';
+    resetStatus();
     cosmos.resetDispatch();
     flight.progress = 0;
     if (window.gsap) {
@@ -369,7 +409,7 @@ function showAim(degrees, locked) {
   const azimuth = `AZIMUT ${String(degrees).padStart(3, '0')}°`;
   $('#astrolabe-azimuth').textContent = locked ? `${azimuth} / 2027` : azimuth;
   if (!locked) return;
-  $('#astrolabe-status').textContent = `AZIMUT VERROUILLÉ · ${wishData[document.body.dataset.wish].title}`;
+  $('#astrolabe-status').textContent = `AZIMUT VERROUILLÉ · ${WISHES[appState.selectedWish].title}`;
   $('#astrolabe-instruction').textContent = 'Ton cap est réglé. La route continue vers 2027.';
 }
 
@@ -378,29 +418,48 @@ function setupWishes(audio, astrolabe, yearReveal) {
   const title = $('#selected-wish-title');
   const description = $('#selected-wish-description');
   const finalLine = $('#final-wish-line');
-  buttons.forEach((button, index) => {
-    ['pointerenter', 'focus'].forEach((type) => button.addEventListener(type, () => astrolabe.hover(button.dataset.wish)));
+  const status = $('#astrolabe-status');
+  const instruction = $('#astrolabe-instruction');
+  const resetTexts = keepTexts(title, description, finalLine, status, instruction, $('#astrolabe-azimuth'));
+
+  // The one way in and out of a wish: the state first, then all that shows it.
+  // Without a key, everything goes back to the way it was before any choice.
+  const chooseWish = (key = null) => {
+    const wish = WISHES[key];
+    appState.selectedWish = key;
+    appState.wishColor = wish?.color ?? null;
+    buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.wish === key)));
+    // Null removes the property, and with it the tint of the page.
+    document.documentElement.style.setProperty('--wish-accent', appState.wishColor);
+    yearReveal.setAccent(appState.wishColor, WISH_ORDER.indexOf(key));
+    if (!wish) {
+      resetTexts();
+      astrolabe.reset();
+      return;
+    }
+    title.textContent = wish.title;
+    description.textContent = wish.description;
+    finalLine.textContent = wish.line;
+    status.textContent = 'RÉGLAGE EN COURS';
+    instruction.textContent = 'L’aiguille se cale sur ton étoile.';
+    astrolabe.select(key);
+  };
+
+  buttons.forEach((button) => {
+    const key = button.dataset.wish;
+    button.style.setProperty('--wish', WISHES[key].color);
+    ['pointerenter', 'focus'].forEach((type) => button.addEventListener(type, () => astrolabe.hover(key)));
     ['pointerleave', 'blur'].forEach((type) => button.addEventListener(type, () => astrolabe.hover(null)));
     button.addEventListener('click', () => {
-      const key = button.dataset.wish;
-      const data = wishData[key];
-      if (!data) return;
-      buttons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
-      title.textContent = data.title;
-      description.textContent = data.description;
-      finalLine.textContent = data.line;
-      $('#astrolabe-status').textContent = 'RÉGLAGE EN COURS';
-      $('#astrolabe-instruction').textContent = 'L’aiguille se cale sur ton étoile.';
-      document.documentElement.style.setProperty('--wish-accent', data.color);
-      document.body.dataset.wish = key;
-      astrolabe.select(key);
-      yearReveal.setAccent(data.color, index);
-      audio.select(index);
+      chooseWish(key);
+      audio.select(WISH_ORDER.indexOf(key));
       if (window.gsap) {
         gsap.fromTo('.selected-wish', { x: -7, opacity: 0.55 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power2.out' });
       }
     });
   });
+
+  return () => chooseWish();
 }
 
 // The four stars leave the astrolabe for the rings of act IV, the chosen one
@@ -413,7 +472,7 @@ function setupStarFlight(astrolabe, yearReveal) {
   const layer = $('#star-flight');
   const stars = $$('svg', layer);
   const origins = $$('.wish-point__star');
-  const buttons = $$('.wish-point');
+  stars.forEach((star, index) => { star.style.color = WISHES[WISH_ORDER[index]].color; });
   const { interpolate, clamp } = gsap.utils;
   return (progress) => {
     const flying = progress > IGNITION && progress < 1;
@@ -423,7 +482,7 @@ function setupStarFlight(astrolabe, yearReveal) {
     if (!flying) return;
 
     const page = layer.getBoundingClientRect();
-    const first = Math.max(0, buttons.findIndex((button) => button.getAttribute('aria-pressed') === 'true'));
+    const first = Math.max(0, WISH_ORDER.indexOf(appState.selectedWish));
     const legs = stars.map((_, index) => {
       const { left, top, width } = origins[index].getBoundingClientRect();
       const rank = (index - first + 4) % 4;
@@ -444,28 +503,38 @@ function setupStarFlight(astrolabe, yearReveal) {
   };
 }
 
+// The two names and nothing else: no hash, or the letter would open on its last
+// page, and none of the tracking codes that social networks add to a link.
+function letterLink() {
+  const url = new URL(window.location.href);
+  const names = ['to', 'from'].filter((key) => url.searchParams.has(key)).map((key) => [key, url.searchParams.get(key)]);
+  url.search = new URLSearchParams(names);
+  url.hash = '';
+  return url.href;
+}
+
 function setupShare() {
-  const button = $('#share-button');
-  button.addEventListener('click', async () => {
-    // Without the hash, or the recipient would land on the last letter.
-    const url = new URL(window.location.href);
-    url.hash = '';
-    const shareData = {
-      title: 'Poste Céleste, une lettre pour 2027',
-      text: 'Je t’envoie une petite lettre venue de loin pour te souhaiter une belle année 2027.',
-      url: url.href
-    };
+  const shareButton = $('#share-button');
+  // Most desktop browsers have no share sheet: copying is then the only way.
+  shareButton.hidden = !navigator.share;
+  shareButton.addEventListener('click', async () => {
     try {
-      if (navigator.share) {
-        await navigator.share(shareData);
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareData.url);
-        showToast('Le lien de ta lettre a été copié.');
-      } else {
-        showToast('Copie le lien depuis la barre d’adresse de ton navigateur.');
-      }
+      await navigator.share({
+        title: 'Poste Céleste, une lettre pour 2027',
+        text: 'Je t’envoie une petite lettre venue de loin pour te souhaiter une belle année 2027.',
+        url: letterLink()
+      });
     } catch (error) {
-      if (error?.name !== 'AbortError') showToast('Le partage n’a pas pu être ouvert.');
+      if (error?.name !== 'AbortError') showToast('Le partage n’a pas pu s’ouvrir. Tu peux copier le lien.');
+    }
+  });
+  $('#copy-button').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(letterLink());
+      showToast('Le lien de la lettre est copié.');
+    } catch {
+      // Refused, or no clipboard at all on a page served without HTTPS.
+      showToast('Copie le lien depuis la barre d’adresse de ton navigateur.');
     }
   });
 }
@@ -480,20 +549,17 @@ function setupFinalLetter(audio, reducedMotion) {
   const flap = $('#arrival-flap');
   const paper = $('#arrival-paper');
   const article = $('#final-letter');
+  const buttonLabel = $('span:last-child', button);
+  const resetLabel = keepTexts(buttonLabel);
   let opened = false;
   let openingTimeline = null;
-
-  const setButtonLabel = (label) => {
-    const text = button.querySelector('span:last-child');
-    if (text) text.textContent = label;
-  };
 
   button.addEventListener('click', () => {
     if (opened) return;
     opened = true;
     button.disabled = true;
     button.setAttribute('aria-expanded', 'true');
-    setButtonLabel('LETTRE DÉPLOYÉE');
+    buttonLabel.textContent = 'LETTRE DÉPLOYÉE';
 
     // The letter takes the place of the envelope, so it opens where the visitor
     // is looking instead of below an empty stage.
@@ -559,7 +625,7 @@ function setupFinalLetter(audio, reducedMotion) {
     }
     button.disabled = false;
     button.setAttribute('aria-expanded', 'false');
-    setButtonLabel('Ouvrir mon dernier courrier');
+    resetLabel();
     article.hidden = true;
     article.setAttribute('aria-hidden', 'true');
     arrival.hidden = false;
@@ -576,21 +642,12 @@ function setupFinalLetter(audio, reducedMotion) {
   };
 }
 
-function setupRestart(resetEnvelope, resetFinalLetter, astrolabe, yearReveal, animations) {
+// The names stay: they belong to the link, not to the journey.
+function setupRestart(resetEnvelope, resetFinalLetter, resetWish, yearReveal, animations) {
   $('#restart-button').addEventListener('click', () => {
     resetEnvelope();
     resetFinalLetter();
-    $$('.wish-point').forEach((item) => item.setAttribute('aria-pressed', 'false'));
-    $('#selected-wish-title').textContent = 'ENCORE À CHOISIR';
-    $('#selected-wish-description').textContent = 'Fais ton choix sur l’astrolabe.';
-    $('#final-wish-line').textContent = 'Que 2027 soit une belle aventure.';
-    $('#astrolabe-status').textContent = 'INSTRUMENT EN ATTENTE';
-    $('#astrolabe-azimuth').textContent = 'AZIMUT — — —';
-    $('#astrolabe-instruction').textContent = 'Sélectionne une étoile pour régler ta route.';
-    document.documentElement.style.setProperty('--wish-accent', '#dfc798');
-    delete document.body.dataset.wish;
-    astrolabe.reset();
-    yearReveal.setAccent('#dfc798');
+    resetWish();
     yearReveal.reset();
     animations?.reset?.();
     // Last on purpose: ScrollTrigger.refresh() restores the position it recorded.
@@ -598,7 +655,6 @@ function setupRestart(resetEnvelope, resetFinalLetter, astrolabe, yearReveal, an
     $('#launch-button').focus({ preventScroll: true });
   });
 }
-
 
 // The part of the scroll during which the scene of act II stays on screen: the
 // whole section on a wide screen, the track holding the chart on a small one.
@@ -931,18 +987,19 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
 function main() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cosmos = createCosmos();
-  const astrolabe = createAstrolabe({ onAim: showAim });
+  const astrolabe = createAstrolabe({ wishes: WISHES, onAim: showAim });
   const audio = createAudio();
-  const yearReveal = createYearReveal({ onConverge: audio.converge, onForm: audio.reveal });
-  setupPersonalization();
+  const yearReveal = createYearReveal({ wishes: WISHES, onConverge: audio.converge, onForm: audio.reveal });
+  readLink();
+  showNames();
   setupAnchors(reducedMotion);
   setupAudio(audio);
   const resetEnvelope = setupEnvelope(audio, cosmos, reducedMotion);
   const resetFinalLetter = setupFinalLetter(audio, reducedMotion);
-  setupWishes(audio, astrolabe, yearReveal);
+  const resetWish = setupWishes(audio, astrolabe, yearReveal);
   setupShare();
   const animations = setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe);
-  setupRestart(resetEnvelope, resetFinalLetter, astrolabe, yearReveal, animations);
+  setupRestart(resetEnvelope, resetFinalLetter, resetWish, yearReveal, animations);
 }
 
 if (document.readyState === 'loading') {
