@@ -58,8 +58,8 @@ An interactive New Year greeting told in five acts: a sealed letter crosses the 
 * **Postal tracking:** the status at the top of the page follows the letter from *Service en orbite* to *Arrivé à destination* (hidden on phones, where there is no room for it).
 * **Sharing:** native share sheet where the browser offers one, a copy button everywhere else, and a preview card for messaging apps (its image needs [your own address](#deployment)).
 * **Discreet visit counter:** a single number in the footer, no cookie, nothing stored about the visitor. Optional, and the only part that needs PHP.
-* **Accessible by design:** the whole journey works with the keyboard, the focus follows the story, and `prefers-reduced-motion` goes straight to the still images.
-* **Nothing breaks the story:** without WebGL, an engraved astrolabe and typographic titles take over; without GSAP, the journey stays complete with fewer animations.
+* **Accessible by design:** the whole journey works with the keyboard, the focus follows the story, a pause button stops everything that moves by itself, and `prefers-reduced-motion` goes straight to the still images.
+* **Nothing breaks the story:** without WebGL, an engraved astrolabe and typographic titles take over; without GSAP, the journey stays complete with fewer animations; without any script, the letter can simply be read.
 * **Responsive layout:** fewer stars and grains, a capped resolution and a chart that follows the envelope on small screens.
 
 The interface itself is in French.
@@ -75,7 +75,7 @@ Vanilla JavaScript modules, no framework, no bundler, no build step. The only li
 ### Prerequisites
 
 - A modern browser with WebGL and Web Audio API support. The journey has been tested in Chrome, on a computer and on a simulated phone; Firefox, Safari and real phones are still to be checked.
-- **A local web server.** The page uses JavaScript modules and an import map, which browsers refuse to load from `file://`: double-clicking `index.html` is not enough.
+- **A local web server.** The page uses JavaScript modules, which browsers refuse to load from `file://`: double-clicking `index.html` is not enough.
 - PHP, only if you want the visit counter.
 
 ### Installation
@@ -150,6 +150,7 @@ http://localhost:8000/?to=Camille&from=Thomas
 | Move over the envelope         | The paper leans and catches the light (mouse only)                  |
 | Drag an inner ring             | Turns it; a vertical swipe still scrolls the page                   |
 | Move over 2027                 | Stirs the dust; on a phone, slide a finger sideways                 |
+| **PAUSE** at the top           | Stops all that moves by itself; scrolling still tells the story     |
 | `Tab`, `Enter`, `Space`        | The whole journey, with a visible focus and a link to skip the menu |
 
 ### Sound
@@ -170,11 +171,13 @@ Click **SON OFF** at the top of the page to switch it on. The sounds are worth i
 
 ```
 new-year-2027/
-├── index.html                    entry point: texts, SVG chart, import map
+├── index.html                    entry point: texts, SVG chart
+├── .htaccess                     HTTPS and security headers for Apache (optional)
 ├── views.php                     visit counter (optional)
 ├── css/
 │   └── style.css                 all styles, paper and wax included
 ├── js/
+│   ├── boot.js                   brings back a plain letter when the rest cannot start
 │   ├── main.js                   names, wishes, interactions, GSAP choreography
 │   ├── scene.js                  the persistent sky: Milky Way, stars, camera
 │   ├── astrolabe.js              the 3D instrument of act 3
@@ -195,18 +198,21 @@ new-year-2027/
 * **The sky is painted once,** at start-up, in a texture, then crossed by a moving camera. Keep it clear: no translucent layer over the acts, no light grain over the page.
 * **Crossing the star:** the sky canvas passes in front of the page, cut to the shape of the star printed on the letter, while a dimmed picture of it stays behind the paper.
 * **The digits and the name** come from the typeface itself: the text is drawn on a hidden canvas, read pixel by pixel, then turned into grains, stars and lines.
-* **Rendering stops** when a 3D scene leaves the screen, and everything stops when the tab is hidden.
+* **Rendering stops** when a 3D scene leaves the screen, and everything stops when the tab is hidden, sound included. With the animations paused or reduced, the sky and the year are only drawn again when something in them changes.
 * **No `scroll-behavior: smooth` on `html`:** ScrollTrigger would measure wrong positions at every resize. Smooth scrolling is asked for on click.
 * **The first screen** waits for a steady frame rate before its entrance. If the scripts are late, the stylesheet shows everything by itself after 2 seconds.
-* **`modulepreload`:** every module is announced in the head of `index.html`. Update that list, below the import map, when you change the version of Three.js.
+* **`modulepreload`:** every module is announced in the head of `index.html`, at the exact address used by the imports. Three.js is imported by its file name in four modules: change them and that list together when you change its version.
+* **`?v=2`:** browsers and hosts may keep a script or a stylesheet for days. When you publish a change, replace `?v=2` by the next number everywhere in `index.html` and `js/`, so that nobody mixes old and new files.
+* **No inline script nor style** in `index.html`: the security policy of `.htaccess` would refuse them.
 * **Plain signs:** each ✳, ↗ or ↘ in `index.html` is followed by `&#xFE0E;`. Without it, a phone may draw a colour emoji instead.
 
 ## Deployment
 
-Upload `index.html`, `views.php` and the `assets/`, `css/` and `js/` folders to any host, preferably over HTTPS, which native sharing and the clipboard require. Leave the `.git` folder out.
+Upload `index.html`, `views.php`, `.htaccess` and the `assets/`, `css/` and `js/` folders to any host, preferably over HTTPS, which native sharing and the clipboard require. Leave the `.git` folder out.
 
 * **Static hosts** (GitHub Pages, Netlify, Vercel): everything works except the counter, which stays hidden without PHP.
 * **Visit counter:** `views.php` creates `views.txt` on the first visit, so the folder must be writable. Never upload your local `views.txt`: it would replace the real total.
+* **`.htaccess`:** on Apache, it sends visitors to HTTPS and adds the security headers. Your site needs a valid certificate first. If your host answers with an error or with endless redirections, remove the file: the page works without it.
 * **Link preview:** the `og:` tags in the head of `index.html` hold the title, the sentence and the image shown by messaging apps. The image needs the full address of your site, so its tags are switched off by default. To show it, open `index.html`, replace `https://example.com/2027/` with your own address in `og:image`, and take the block out of its comment:
 
     ```html

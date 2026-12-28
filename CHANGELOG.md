@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-28
+
+### Added
+- A pause button at the top of the page, for everything that moves by itself: the sky, the envelope, the astrolabe, the year and the small lamps. Scrolling and opening the letters still play.
+- A plain letter that can be read when the scripts cannot run or are lost on the way.
+- An optional `.htaccess` for Apache: HTTPS, a content security policy, and no other site told about the names in the address.
+- An announcement for screen readers while the letters open.
+
+### Changed
+- Three.js is imported by its path instead of an import map, which Safari only understands since 16.4.
+- The sound stops when the tab is hidden, and comes back with it.
+- With the animations paused or reduced, the sky and the year are no longer drawn sixty times a second for a still image.
+- Scripts and stylesheet carry a version number in their address, so that a browser never mixes old and new files.
+- Every module is preloaded, and the grain of the paper covers the screen instead of four times its surface.
+
+### Fixed
+- The keyboard focus was lost while a letter opened or left.
+- The sound button had a hidden name different from the one on screen.
+- The astrolabe stayed dark after the browser had taken the graphics card back.
+- The end of the first title disappeared on a small phone with a wider text spacing.
+- The red stamp of the last letter was too pale for its size.
+- A very long name was cut differently in the folded letter, which made it jump.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added
