@@ -1,249 +1,588 @@
 import * as THREE from 'three';
 
+// `pose` is where the two gimbals come to rest, in radians: one figure per wish.
 const WISHES = {
-  joie: { angle: 0, color: '#dfc798' },
-  amour: { angle: -Math.PI / 2, color: '#c98380' },
-  serenite: { angle: Math.PI, color: '#8ea7b5' },
-  aventure: { angle: Math.PI / 2, color: '#a4b489' }
+  joie: { azimuth: 0, color: '#dfc798', pose: [0.62, -0.5] },
+  amour: { azimuth: 90, color: '#c98380', pose: [-0.5, 0.74] },
+  serenite: { azimuth: 180, color: '#8ea7b5', pose: [0.4, 0.46] },
+  aventure: { azimuth: 270, color: '#a4b489', pose: [-0.7, -0.62] }
+};
+const WAITING_POSE = [0.54, 0.6];
+
+// World units. Every ring fits inside the hollow of the next one, so the gimbals
+// can swing right round without ever touching each other.
+const VIEW = 2.95; // half of what the canvas shows
+const DISTANCE = 13;
+const LIMB = [1.9, 2.46];
+const SLIDER = [1.92, 2.04];
+const MIDDLE = [1.57, 1.77];
+const INNER = [1.29, 1.45];
+const STATION = 2.27; // distance of the four stars, see --reach in style.css
+const MEDALLION = 0.5;
+const FULL_TURN = Math.PI * 2;
+
+const MONTHS = ['JANVIER', 'FÉVRIER', 'MARS', 'AVRIL', 'MAI', 'JUIN', 'JUILLET', 'AOÛT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE', 'DÉCEMBRE'];
+const HOURS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+const TONES = {
+  brass: { base: [190, 158, 112], bright: [224, 196, 150], dark: [118, 84, 54], bloom: [96, 132, 116], cut: [30, 19, 12] },
+  steel: { base: [104, 134, 158], bright: [142, 170, 190], dark: [62, 86, 108], bloom: [124, 110, 96], cut: [14, 22, 32] },
+  // Same strokes, read as matter: red is relief, green roughness, blue metalness.
+  surface: { base: [190, 122, 255], bright: [200, 88, 255], dark: [176, 180, 240], bloom: [160, 230, 130], cut: [30, 225, 170] }
 };
 
-const NOOP = { select() {}, reset() {}, resize() {}, dispose() {} };
+const mix = (a, b, t) => a + (b - a) * t;
+const shortestTurn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+const quarterTurns = (index) => index * Math.PI / 2;
 
-function makeGraduations(radius, count, innerLength, outerLength, color, opacity) {
-  const vertices = [];
-  for (let index = 0; index < count; index += 1) {
-    const angle = (index / count) * Math.PI * 2;
-    const major = index % 6 === 0;
-    const inner = radius - (major ? outerLength : innerLength);
-    vertices.push(
-      Math.cos(angle) * inner, Math.sin(angle) * inner, 0,
-      Math.cos(angle) * radius, Math.sin(angle) * radius, 0
-    );
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
-  return new THREE.LineSegments(geometry, material);
-}
-
-function makeStarShape(outer = 0.13, inner = 0.055, points = 8) {
-  const shape = new THREE.Shape();
-  for (let index = 0; index < points * 2; index += 1) {
-    const angle = (index / (points * 2)) * Math.PI * 2 - Math.PI / 2;
-    const radius = index % 2 === 0 ? outer : inner;
-    const x = Math.cos(angle) * radius;
-    const y = Math.sin(angle) * radius;
-    if (index === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  }
-  shape.closePath();
-  return new THREE.ShapeGeometry(shape);
+function seeded(seed) {
+  let state = seed;
+  return () => {
+    state = (state * 16807) % 2147483647;
+    return state / 2147483647;
+  };
 }
 
 /**
- * A small armillary instrument for Act III. Its metal rings rotate on separate
- * axes; the needle then settles on the selected wish. HTML buttons remain on
- * top of the canvas for crisp type, keyboard navigation and touch targets.
+ * The eight-ray star printed on the letter, cut like a gem: each ray has a lit
+ * and a shaded side. `color` carries the same two tones for unlit materials.
  */
-export function createAstrolabe() {
+export function makeFacetedStar(radius, height) {
+  const outline = Array.from({ length: 16 }, (_, index) => {
+    const reach = radius * (index % 2 ? 0.2 : (index % 4 ? 0.66 : 1));
+    const angle = index * Math.PI / 8;
+    return [Math.sin(angle) * reach, Math.cos(angle) * reach, 0];
+  });
+  const positions = [];
+  const colors = [];
+  outline.forEach((point, index) => {
+    positions.push(0, 0, height, ...outline[(index + 1) % 16], ...point);
+    colors.push(...Array(9).fill(index % 2 ? 1 : 0.5));
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// Half a compass needle: a long lozenge with a raised spine.
+function makeBlade(length, width, shoulder, height) {
+  const tip = [0, length, 0];
+  const root = [0, 0, 0];
+  const left = [-width, shoulder, 0];
+  const right = [width, shoulder, 0];
+  const spine = [0, shoulder, height];
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+    tip, left, spine, tip, spine, right, root, spine, left, root, right, spine
+  ].flat(), 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// A flat metal ring with chamfered edges, facing the viewer. On both faces u
+// runs clockwise from the top and v from the inner to the outer edge, so that an
+// engraving also reads the right way round once the ring has turned over.
+function makeBand([inner, outer], depth) {
+  const half = depth / 2;
+  const cut = Math.min(depth, outer - inner) * 0.2;
+  const corners = [
+    [inner, half - cut], [inner, cut - half], [inner + cut, -half], [outer - cut, -half],
+    [outer, cut - half], [outer, half - cut], [outer - cut, half], [inner + cut, half]
+  ];
+  // Every corner is doubled to keep the edges sharp.
+  const profile = corners.flatMap((corner, index) => [corner, corners[(index + 1) % 8]])
+    .map(([x, y]) => new THREE.Vector2(x, y));
+  const geometry = new THREE.LatheGeometry(profile, 160);
+  const across = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0];
+  const uv = geometry.getAttribute('uv');
+  for (let index = 0; index < uv.count; index += 1) {
+    const corner = index % 16;
+    const behind = corner === 12 || corner === 13;
+    uv.setXY(index, behind ? 1 - uv.getX(index) : uv.getX(index), across[corner]);
+  }
+  return geometry.rotateX(-Math.PI / 2);
+}
+
+// Old metal: clouds of tarnish, traces of rubbing along the ring, dirt in the
+// corners, then the engraving. Painted once as colour, once as `matter`.
+function paintBand(matter, metal, [inner, outer], width, engrave) {
+  const height = Math.round(width * (outer - inner) / (Math.PI * (inner + outer)));
+  const tone = TONES[matter ? 'surface' : metal];
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  // Always the same seed: both paintings must fall on the same spots.
+  const random = seeded(20270101);
+  const ink = (name, alpha = 1) => `rgba(${tone[name]},${alpha})`;
+
+  // Clouds are soft: a canvas eight times smaller does as well, far faster.
+  const haze = document.createElement('canvas');
+  haze.width = width / 8;
+  haze.height = Math.max(8, Math.round(height / 8));
+  const mist = haze.getContext('2d');
+  mist.fillStyle = ink('base');
+  mist.fillRect(0, 0, haze.width, haze.height);
+  for (let index = 0; index < 150; index += 1) {
+    const name = ['dark', 'dark', 'bright', 'bright', 'bloom'][Math.floor(random() * 5)];
+    const x = random() * haze.width;
+    const y = random() * haze.height;
+    const radius = haze.height * (0.25 + random() * 0.9);
+    const cloud = mist.createRadialGradient(0, 0, 0, 0, 0, radius);
+    cloud.addColorStop(0, ink(name, 0.16 + random() * 0.46));
+    cloud.addColorStop(1, ink(name, 0));
+    mist.fillStyle = cloud;
+    // Painted again on the other side when it crosses the seam.
+    [0, x < radius * 2.6 ? haze.width : -haze.width].forEach((shift) => {
+      mist.setTransform(2.6, 0, 0, 0.7, x + shift, y);
+      mist.fillRect(-radius, -radius, radius * 2, radius * 2);
+    });
+  }
+  ctx.drawImage(haze, 0, 0, width, height);
+
+  for (let index = 0; index < 420; index += 1) {
+    ctx.fillStyle = ink(random() < 0.6 ? 'bright' : 'dark', 0.08 + random() * 0.22);
+    ctx.fillRect(random() * width, random() * height, width * (0.004 + random() * 0.03), 1);
+  }
+
+  const dirt = ctx.createLinearGradient(0, 0, 0, height);
+  dirt.addColorStop(0, ink('dark', 0.7));
+  dirt.addColorStop(0.14, ink('dark', 0));
+  dirt.addColorStop(0.86, ink('dark', 0));
+  dirt.addColorStop(1, ink('dark', 0.7));
+  ctx.fillStyle = dirt;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = ink('cut');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  engrave?.(ctx, width, height);
+  return canvas;
+}
+
+const across = (height, v) => (1 - v) * height;
+const engraveCircle = (ctx, width, height, v, weight = 2) => {
+  ctx.fillRect(0, across(height, v) - weight / 2, width, weight);
+};
+// Ticks hang from the line at `v`; `lengthOf` gives the share of the band they cross.
+const engraveTicks = (ctx, width, height, count, v, lengthOf, weight = 3) => {
+  for (let index = 0; index < count; index += 1) {
+    ctx.fillRect(((index + 0.5) / count) * width - weight / 2, across(height, v), weight, lengthOf(index) * height);
+  }
+};
+const engraveWords = (ctx, width, height, words, v, size) => {
+  ctx.font = `400 ${Math.round(size * height)}px "Instrument Serif", Georgia, serif`;
+  words.forEach((word, index) => ctx.fillText(word, ((index + 0.5) / words.length) * width, across(height, v)));
+};
+
+// Azimuths clockwise. No 000: it would sit on the seam, under the first star.
+const engraveLimb = (ctx, width, height) => {
+  engraveCircle(ctx, width, height, 0.94, 3);
+  engraveCircle(ctx, width, height, 0.66);
+  engraveCircle(ctx, width, height, 0.31);
+  for (let degree = 0; degree < 360; degree += 1) {
+    const length = degree % 10 === 0 ? 0.28 : (degree % 5 === 0 ? 0.2 : 0.12);
+    ctx.fillRect((degree / 360) * width - 1.5, across(height, 0.94), 3, length * height);
+  }
+  ctx.font = `400 ${Math.round(height * 0.29)}px "Instrument Serif", Georgia, serif`;
+  for (let degree = 10; degree < 360; degree += 10) {
+    ctx.fillText(String(degree).padStart(3, '0'), (degree / 360) * width, across(height, 0.48));
+  }
+};
+const engraveSlider = (ctx, width, height) => {
+  engraveTicks(ctx, width, height, 180, 0.94, (index) => (index % 5 === 2 ? 0.7 : 0.4));
+};
+const engraveMonths = (ctx, width, height) => {
+  engraveCircle(ctx, width, height, 0.93);
+  engraveCircle(ctx, width, height, 0.7);
+  engraveCircle(ctx, width, height, 0.08);
+  engraveTicks(ctx, width, height, 180, 0.93, (index) => (index % 15 === 7 ? 0.85 : 0.23));
+  ctx.save();
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(height * 0.08)}px`;
+  engraveWords(ctx, width, height, MONTHS, 0.38, 0.46);
+  ctx.restore();
+};
+const engraveHours = (ctx, width, height) => {
+  engraveCircle(ctx, width, height, 0.92);
+  engraveCircle(ctx, width, height, 0.08);
+  engraveTicks(ctx, width, height, 96, 0.92, (index) => (index % 4 === 2 ? 0 : 0.16));
+  engraveWords(ctx, width, height, [...HOURS, ...HOURS], 0.44, 0.52);
+};
+
+// What old brass has to reflect: a warm lamp on the left, a cold window on the
+// right, a dark room. Metal lit without any surroundings simply turns black.
+function makeRoom(renderer) {
+  const room = new THREE.Scene();
+  const panel = (color, strength, width, height, x, y, z) => {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, height),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength), side: THREE.DoubleSide })
+    );
+    mesh.position.set(x, y, z);
+    mesh.lookAt(0, 0, 0);
+    room.add(mesh);
+  };
+  const walls = new THREE.Mesh(
+    new THREE.SphereGeometry(12, 24, 16),
+    new THREE.MeshBasicMaterial({ color: '#3a4048', side: THREE.BackSide })
+  );
+  room.add(walls);
+  panel('#ffe6c4', 4.6, 5, 4, -6, 6, 5);
+  panel('#ffe9d0', 1.5, 8, 5, -1.5, 3.5, 9);
+  panel('#a9c4da', 2.6, 4, 8, 8, -1, 4);
+  panel('#8a7358', 1.2, 14, 6, 0, -8, 3);
+
+  const generator = new THREE.PMREMGenerator(renderer);
+  const target = generator.fromScene(room, 0.03);
+  generator.dispose();
+  room.traverse((object) => {
+    object.geometry?.dispose();
+    object.material?.dispose();
+  });
+  return target;
+}
+
+/**
+ * Act III: an armillary instrument in worn brass and blued steel. The graduated
+ * limb holds the four stars; inside it a sliding index, two gimbals and a needle
+ * move on their own and answer the choice of the visitor. The HTML buttons lie
+ * on the medallions: type, focus and touch targets stay native.
+ *
+ * `onAim(degrees, locked)` follows the needle, for the azimuth on the readout.
+ */
+export function createAstrolabe({ onAim } = {}) {
   const canvas = document.querySelector('#astrolabe-canvas');
   const host = document.querySelector('#astrolabe');
-  if (!canvas || !host) return NOOP;
+  const flat = {
+    select(key) { if (WISHES[key]) onAim?.(WISHES[key].azimuth, true); },
+    hover() {},
+    reset() {},
+    setApart() {},
+    setStarsAway() {},
+    dispose() {}
+  };
+  if (!canvas || !host) return flat;
 
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({
-      canvas,
-      alpha: true,
-      antialias: true,
-      powerPreference: 'low-power',
-      depth: true
-    });
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   } catch (error) {
     console.warn('Astrolabe 3D indisponible : la gravure CSS reste visible.', error);
     canvas.hidden = true;
-    canvas.style.display = 'none';
-    return NOOP;
+    return flat;
   }
+  host.classList.add('is-3d');
 
   renderer.setClearColor(0x000000, 0);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMapping = THREE.NeutralToneMapping;
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-3, 3, 3, -3, 0.1, 30);
-  camera.position.set(0, 0, 10);
-  camera.lookAt(0, 0, 0);
-
-  scene.add(new THREE.AmbientLight('#c7c0ad', 1.3));
-  const keyLight = new THREE.DirectionalLight('#f0d9ad', 2.8);
-  keyLight.position.set(-3.8, 4.2, 6);
-  scene.add(keyLight);
-  const coolLight = new THREE.DirectionalLight('#91aabd', 1.15);
-  coolLight.position.set(4, -2.5, 3.5);
-  scene.add(coolLight);
-  const pivotLight = new THREE.PointLight('#dfc798', 0.55, 7);
-  pivotLight.position.set(0, 0, 2.2);
-  scene.add(pivotLight);
-
-  const instrument = new THREE.Group();
-  scene.add(instrument);
-
-  const darkMetal = new THREE.MeshStandardMaterial({ color: '#24313a', metalness: 0.78, roughness: 0.36 });
-  const brass = new THREE.MeshStandardMaterial({ color: '#ad8d58', metalness: 0.84, roughness: 0.28 });
-  const paleBrass = new THREE.MeshStandardMaterial({ color: '#d3b77f', metalness: 0.72, roughness: 0.24 });
-  const silver = new THREE.MeshStandardMaterial({ color: '#899ba0', metalness: 0.82, roughness: 0.3 });
-  const inkMaterial = new THREE.MeshStandardMaterial({ color: '#15232d', metalness: 0.48, roughness: 0.52 });
-
-  // Dark, shallow instrument plate: the silhouette gives the rings a physical base.
-  const plate = new THREE.Mesh(new THREE.CylinderGeometry(2.48, 2.48, 0.13, 112), darkMetal);
-  plate.rotation.x = Math.PI / 2;
-  plate.position.z = -0.16;
-  instrument.add(plate);
-
-  const plateRim = new THREE.Mesh(new THREE.TorusGeometry(2.43, 0.028, 8, 128), brass);
-  plateRim.position.z = -0.065;
-  instrument.add(plateRim);
-  const innerRim = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.014, 6, 112), paleBrass);
-  innerRim.position.z = -0.025;
-  instrument.add(innerRim);
-
-  // The three gimbals rotate independently, like the moving circles of an armillary sphere.
-  const outerGimbal = new THREE.Group();
-  outerGimbal.rotation.set(0.13, -0.12, 0.02);
-  instrument.add(outerGimbal);
-  const outerRing = new THREE.Mesh(new THREE.TorusGeometry(2.27, 0.022, 8, 144), brass);
-  outerRing.position.z = 0.02;
-  outerGimbal.add(outerRing);
-  const outerEtch = new THREE.Mesh(new THREE.TorusGeometry(2.18, 0.006, 5, 144), paleBrass);
-  outerEtch.position.z = 0.024;
-  outerGimbal.add(outerEtch);
-  const outerTicks = makeGraduations(2.36, 96, 0.055, 0.13, '#d3b77f', 0.75);
-  outerTicks.position.z = 0.035;
-  outerGimbal.add(outerTicks);
-
-  const middleGimbal = new THREE.Group();
-  middleGimbal.rotation.set(-0.3, 0.18, -0.16);
-  instrument.add(middleGimbal);
-  const middleRing = new THREE.Mesh(new THREE.TorusGeometry(1.82, 0.019, 8, 128), silver);
-  middleRing.position.z = 0.09;
-  middleGimbal.add(middleRing);
-  const middleTicks = makeGraduations(1.91, 48, 0.055, 0.12, '#a9bec0', 0.54);
-  middleTicks.position.z = 0.1;
-  middleGimbal.add(middleTicks);
-
-  const innerGimbal = new THREE.Group();
-  innerGimbal.rotation.set(0.27, 0.26, 0.22);
-  instrument.add(innerGimbal);
-  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.018, 8, 112), brass);
-  innerRing.position.z = 0.16;
-  innerGimbal.add(innerRing);
-  const innerEtch = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.005, 5, 112), silver);
-  innerEtch.position.z = 0.165;
-  innerGimbal.add(innerEtch);
-
-  // Fine spokes are deliberately sparse; the negative space keeps the dial legible.
-  const spokeVertices = [];
-  for (let index = 0; index < 8; index += 1) {
-    const angle = (index / 8) * Math.PI * 2;
-    spokeVertices.push(
-      Math.cos(angle) * 0.42, Math.sin(angle) * 0.42, 0.13,
-      Math.cos(angle) * 1.03, Math.sin(angle) * 1.03, 0.13
-    );
-  }
-  const spokeGeometry = new THREE.BufferGeometry();
-  spokeGeometry.setAttribute('position', new THREE.Float32BufferAttribute(spokeVertices, 3));
-  const spokes = new THREE.LineSegments(spokeGeometry, new THREE.LineBasicMaterial({ color: '#b99a65', transparent: true, opacity: 0.36 }));
-  instrument.add(spokes);
-
-  // Four engraved cardinal studs, each matched to a real HTML button.
-  const starGeometry = makeStarShape();
-  const starObjects = {};
-  const starAngles = { joie: Math.PI / 2, amour: 0, serenite: -Math.PI / 2, aventure: Math.PI };
-  Object.entries(WISHES).forEach(([key, wish]) => {
-    const angle = starAngles[key];
-    const radius = 2.1;
-    const group = new THREE.Group();
-    group.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, 0.13);
-    instrument.add(group);
-
-    const material = new THREE.MeshStandardMaterial({
-      color: '#bda477',
-      emissive: '#3b3020',
-      emissiveIntensity: 0.22,
-      metalness: 0.68,
-      roughness: 0.32,
-      side: THREE.DoubleSide
-    });
-    const star = new THREE.Mesh(starGeometry, material);
-    group.add(star);
-    const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.006, 5, 48), new THREE.MeshBasicMaterial({ color: '#b99a65', transparent: true, opacity: 0.64 }));
-    orbit.position.z = -0.01;
-    group.add(orbit);
-    const pin = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), paleBrass);
-    pin.position.z = 0.045;
-    group.add(pin);
-
-    starObjects[key] = { group, star, orbit, color: wish.color };
-  });
-
-  // A central hub and compass needle, held above the moving rings.
-  const hub = new THREE.Group();
-  hub.position.z = 0.32;
-  instrument.add(hub);
-  const hubBody = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.16, 48), brass);
-  hubBody.rotation.x = Math.PI / 2;
-  hub.add(hubBody);
-  const hubCap = new THREE.Mesh(new THREE.SphereGeometry(0.105, 24, 16), paleBrass);
-  hubCap.position.z = 0.11;
-  hub.add(hubCap);
-  const pivotDot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), inkMaterial);
-  pivotDot.position.z = 0.19;
-  hub.add(pivotDot);
-
-  const needle = new THREE.Group();
-  needle.position.z = 0.23;
-  hub.add(needle);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 1.62, 8), paleBrass);
-  shaft.position.y = 0.76;
-  needle.add(shaft);
-  const pointerHead = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.22, 4), paleBrass);
-  pointerHead.position.y = 1.62;
-  pointerHead.rotation.z = Math.PI / 4;
-  needle.add(pointerHead);
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.22, 4), silver);
-  tail.position.y = -0.15;
-  tail.rotation.z = Math.PI;
-  needle.add(tail);
-
-  // Small screws are placed at the cardinal quadrants of the instrument plate.
-  const screwGeometry = new THREE.SphereGeometry(0.045, 12, 10);
-  [[0, 2.35], [2.35, 0], [0, -2.35], [-2.35, 0]].forEach(([x, y]) => {
-    const screw = new THREE.Mesh(screwGeometry, paleBrass);
-    screw.position.set(x, y, -0.03);
-    instrument.add(screw);
-  });
-
-  let width = 0;
-  let height = 0;
-  let rafId = 0;
-  let visible = true;
-  let running = false;
-  let selectedKey = null;
-  let targetNeedleAngle = 0;
-  let targetOuterAngle = 0;
-  let targetLightColor = new THREE.Color('#dfc798');
-  const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan(VIEW / DISTANCE)), 1, 1, 30);
+  camera.position.z = DISTANCE;
+  let room = null;
+  const lamp = new THREE.DirectionalLight('#ffe8cb', 2.2);
+  lamp.position.set(-4, 5, 5);
+  scene.add(lamp);
+  // The light of the chosen star, thrown on the brass around it.
+  const starlight = new THREE.PointLight('#dfc798', 0, 3.2, 1.6);
+
+  const instrument = new THREE.Group();
+  instrument.add(starlight);
+  scene.add(instrument);
+
+  const textures = [];
+  const makeTexture = (colorSpace) => {
+    const texture = new THREE.CanvasTexture(document.createElement('canvas'));
+    texture.colorSpace = colorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.anisotropy = 4;
+    textures.push(texture);
+    return texture;
+  };
+  const makeMetal = (relief = 1.6) => {
+    const surface = makeTexture(THREE.NoColorSpace);
+    return new THREE.MeshStandardMaterial({
+      map: makeTexture(THREE.SRGBColorSpace),
+      bumpMap: surface,
+      bumpScale: relief,
+      roughnessMap: surface,
+      metalnessMap: surface,
+      roughness: 1,
+      metalness: 1
+    });
+  };
+  // Costly to prepare, and two acts away from the opening: done piece by piece
+  // while the page is idle, or right away if the instrument is already in view.
+  const chores = [];
+  const paintLater = (material, ...band) => {
+    [['map', 0], ['bumpMap', 1]].forEach(([layer, matter]) => chores.push(() => {
+      const texture = material[layer];
+      texture.image = paintBand(matter, ...band);
+      texture.needsUpdate = true;
+      renderer.initTexture(texture);
+    }));
+  };
+  const addBand = (radii, depth, metal, width, engrave) => {
+    const material = makeMetal();
+    paintLater(material, metal, radii, width, engrave);
+    return new THREE.Mesh(makeBand(radii, depth), material);
+  };
+  const brass = new THREE.MeshStandardMaterial({ color: '#c4a06c', metalness: 0.95, roughness: 0.46, side: THREE.DoubleSide });
+  const paleBrass = new THREE.MeshStandardMaterial({ color: '#e2c898', metalness: 0.9, roughness: 0.36 });
+  const steel = new THREE.MeshStandardMaterial({ color: '#8ba4b4', metalness: 0.92, roughness: 0.42 });
+
+  // The limb, and the sliding ring whose index follows the needle the other way round.
+  const limb = new THREE.Group();
+  limb.add(addBand(LIMB, 0.13, 'brass', 4096, engraveLimb));
+  const slider = new THREE.Group();
+  slider.position.z = 0.09;
+  slider.add(addBand(SLIDER, 0.05, 'brass', 2048, engraveSlider));
+  const index = new THREE.Mesh(makeBlade(0.2, 0.07, 0.05, 0.05), paleBrass);
+  index.position.set(0, 1.97, 0.03);
+  slider.add(index);
+  instrument.add(limb, slider);
+
+  const rivet = new THREE.SphereGeometry(0.045, 16, 10);
+  for (let corner = 0; corner < 4; corner += 1) {
+    const mesh = new THREE.Mesh(rivet, paleBrass);
+    const angle = Math.PI / 4 + quarterTurns(corner);
+    mesh.position.set(Math.cos(angle) * 2.38, Math.sin(angle) * 2.38, 0.06);
+    mesh.scale.z = 0.6;
+    limb.add(mesh);
+  }
+
+  // Each gimbal turns on two pins held by the ring around it. The first axis is
+  // a diagonal, clear of the four stars; the second is square to it.
+  const makeGimbal = (parent, axis, band, [from, to]) => {
+    const mount = new THREE.Group();
+    mount.rotation.z = axis;
+    const pivot = new THREE.Group();
+    mount.add(pivot);
+    parent.add(mount);
+    band.rotation.z = -axis;
+    pivot.add(band);
+    const pin = new THREE.CylinderGeometry(0.026, 0.026, to - from, 12).rotateZ(Math.PI / 2);
+    [-1, 1].forEach((side) => {
+      const mesh = new THREE.Mesh(pin, paleBrass);
+      mesh.position.x = side * (from + to) / 2;
+      const knob = new THREE.Mesh(rivet, paleBrass);
+      knob.position.x = side * from;
+      mount.add(mesh, knob);
+    });
+    return { mount, pivot };
+  };
+  const middle = makeGimbal(instrument, Math.PI / 4, addBand(MIDDLE, 0.1, 'steel', 4096, engraveMonths), [MIDDLE[1], LIMB[0]]);
+  const inner = makeGimbal(middle.pivot, Math.PI / 2, addBand(INNER, 0.08, 'brass', 2048, engraveHours), [INNER[1], MIDDLE[0]]);
+
+  // The inner ring carries thorns, as on the rete of an old astrolabe: each one
+  // points at a bright star, hence their uneven spacing.
+  [[0.35, 0.26], [1.12, 0.17], [2.2, 0.3], [2.9, 0.16], [3.75, 0.22], [4.6, 0.3], [5.62, 0.18]].forEach(([angle, length]) => {
+    const thorn = new THREE.Mesh(makeBlade(length, 0.045, 0.03, 0.03), brass);
+    thorn.position.set(Math.cos(angle) * 1.31, Math.sin(angle) * 1.31, 0);
+    thorn.rotation.z = angle + Math.PI / 2 + 0.3;
+    inner.pivot.add(thorn);
+  });
+
+  const compass = new THREE.Group();
+  compass.add(addBand([0.15, 0.27], 0.09, 'brass', 512, (ctx, width, height) => {
+    engraveTicks(ctx, width, height, 32, 0.92, (tick) => (tick % 4 ? 0.3 : 0.66), 2);
+  }));
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.12, 32, 16), paleBrass);
+  cap.position.z = 0.1;
+  cap.scale.z = 0.55;
+  const needle = new THREE.Group();
+  needle.position.z = 0.08;
+  const north = new THREE.Mesh(makeBlade(1.2, 0.085, 0.22, 0.07), paleBrass);
+  const south = new THREE.Mesh(makeBlade(0.66, 0.07, 0.2, 0.06), steel);
+  south.rotation.z = Math.PI;
+  const eye = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.017, 10, 40), steel);
+  eye.position.y = -0.73;
+  needle.add(north, south, eye);
+  compass.add(needle, cap);
+  instrument.add(compass);
+
+  // Four medallions of midnight enamel, one star each, in its own colour.
+  const enamelRadius = 1.6;
+  const enamel = new THREE.SphereGeometry(enamelRadius, 48, 10, 0, FULL_TURN, 0, Math.asin(0.45 / enamelRadius))
+    .rotateX(Math.PI / 2)
+    .translate(0, 0, -Math.cos(Math.asin(0.45 / enamelRadius)) * enamelRadius);
+  const bezelMetal = makeMetal(1);
+  paintLater(bezelMetal, 'brass', [0.42, MEDALLION], 1024);
+  const bezel = makeBand([0.42, MEDALLION], 0.12);
+  const starGeometry = makeFacetedStar(0.22, 0.09);
+  const stations = Object.entries(WISHES).map(([key, { azimuth, color }]) => {
+    const angle = THREE.MathUtils.degToRad(azimuth);
+    const group = new THREE.Group();
+    group.position.set(Math.sin(angle) * STATION, Math.cos(angle) * STATION, 0.12);
+    const glass = new THREE.Mesh(enamel, new THREE.MeshStandardMaterial({
+      color: '#0f2236', emissive: color, emissiveIntensity: 0, metalness: 0, roughness: 0.42
+    }));
+    glass.position.z = 0.02;
+    const star = new THREE.Mesh(starGeometry, new THREE.MeshStandardMaterial({
+      color, emissive: color, emissiveIntensity: 0, metalness: 0.55, roughness: 0.4
+    }));
+    star.position.set(0, 0.09, 0.08);
+    group.add(new THREE.Mesh(bezel, bezelMetal), glass, star);
+    limb.add(group);
+    return { key, group, glass, star, glow: 0 };
+  });
+
+  // Angles in radians. The needle is under-damped: it overshoots and hesitates
+  // before it settles, as a magnet does.
+  const parts = {
+    needle: { angle: -0.8, speed: 0, target: -0.8, stiffness: 20, damping: 3.4 },
+    slider: { angle: 0.8, speed: 0, target: 0.8, stiffness: 7, damping: 4.4 },
+    middle: { angle: WAITING_POSE[0], speed: 0, target: WAITING_POSE[0], stiffness: 5, damping: 2.7 },
+    inner: { angle: WAITING_POSE[1], speed: 0, target: WAITING_POSE[1], stiffness: 6.5, damping: 2.6 }
+  };
+  const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
+  let selectedKey = null;
+  let hoveredKey = null;
+  let litKey = null;
+  let locked = true;
+  let apart = 0;
+  let starsAway = false;
+  let elapsed = 0;
+  let size = 0;
+  let ready = false;
+  let rafId = 0;
+  let running = false;
+  let visible = false;
+  let disposed = false;
   const clock = new THREE.Clock();
 
+  const settle = (part) => { part.angle = part.target; part.speed = 0; };
+  const swing = (part, delta) => {
+    part.speed += ((part.target - part.angle) * part.stiffness - part.speed * part.damping) * delta;
+    part.angle += part.speed * delta;
+  };
+
+  const step = (delta) => {
+    elapsed += delta;
+    if (!selectedKey) {
+      // Nothing chosen yet: the needle looks for its north, never on a star.
+      parts.needle.target = -0.8 + Math.sin(elapsed * 0.43) * 0.42 + Math.sin(elapsed * 0.97) * 0.13;
+      parts.slider.target = 0.8 + elapsed * 0.03;
+      parts.inner.target = WAITING_POSE[1] + elapsed * 0.16;
+      parts.middle.target = WAITING_POSE[0] + Math.sin(elapsed * 0.3) * 0.2;
+    }
+    const slices = Math.max(1, Math.ceil(delta * 120));
+    for (let slice = 0; slice < slices; slice += 1) Object.values(parts).forEach((part) => swing(part, delta / slices));
+    const ease = 1 - Math.exp(-delta * 4);
+    pointer.x += (pointer.targetX - pointer.x) * ease;
+    pointer.y += (pointer.targetY - pointer.y) * ease;
+  };
+
+  const reportAim = () => {
+    if (locked) return;
+    const { angle, speed, target } = parts.needle;
+    locked = Math.abs(target - angle) < 0.009 && Math.abs(speed) < 0.05;
+    const degrees = Math.round(THREE.MathUtils.radToDeg(-(locked ? target : angle)));
+    onAim?.(((degrees % 360) + 360) % 360, locked);
+  };
+
+  const light = (delta) => {
+    const ease = reducedMotion ? 1 : 1 - Math.exp(-delta * 5);
+    stations.forEach((station) => {
+      const target = station.key === selectedKey ? 1 : (station.key === hoveredKey ? 0.6 : 0.26);
+      station.glow += (Math.max(target, apart * 1.6) - station.glow) * ease;
+      station.star.material.emissiveIntensity = station.glow * 0.8;
+      station.glass.material.emissiveIntensity = station.key === selectedKey ? station.glow * 0.045 : 0;
+      station.star.visible = !starsAway;
+    });
+    // One lamp for four stars: it goes out before it moves to the next one.
+    if (litKey !== selectedKey) {
+      starlight.intensity -= starlight.intensity * (reducedMotion ? 1 : 1 - Math.exp(-delta * 12));
+      if (starlight.intensity < 0.1) {
+        litKey = selectedKey;
+        const station = stations.find(({ key }) => key === litKey);
+        if (station) {
+          // Straight above the star, which hides the reflection on the enamel.
+          starlight.position.copy(station.group.position).setZ(0.7);
+          starlight.position.y += 0.09;
+          starlight.color.set(WISHES[litKey].color);
+        }
+      }
+    } else if (litKey) {
+      starlight.intensity += ((starsAway ? 0 : 7) - starlight.intensity) * ease;
+    }
+  };
+
+  // `apart` pulls the instrument to pieces along its axis, as in the exploded
+  // views of old treatises, and turns it to show its depth.
+  const pose = () => {
+    const spread = apart * apart * (3 - 2 * apart);
+    const facing = (part) => mix(part.angle, Math.round(part.angle / Math.PI) * Math.PI, spread);
+    instrument.rotation.set(pointer.y + spread * 0.34, pointer.x - spread * 0.98, spread * 0.12);
+    instrument.scale.setScalar(1 - spread * 0.1);
+    limb.position.z = spread * -1.7;
+    slider.position.z = 0.09 + spread * -0.8;
+    inner.mount.position.z = spread * 0.95;
+    compass.position.z = spread * 1.9;
+    slider.rotation.z = parts.slider.angle;
+    needle.rotation.z = parts.needle.angle;
+    middle.pivot.rotation.x = facing(parts.middle);
+    inner.pivot.rotation.x = facing(parts.inner);
+  };
+
+  // Last, because it is the only long one: a third of a second on a first visit.
+  chores.push(() => {
+    room = makeRoom(renderer);
+    scene.environment = room.texture;
+  });
+  const draw = () => {
+    if (disposed || !size || !ready) return;
+    const delta = Math.min(clock.getDelta(), 0.1);
+    if (!reducedMotion) step(delta);
+    light(delta);
+    reportAim();
+    pose();
+    renderer.render(scene, camera);
+  };
+  const loop = () => {
+    if (!running) return;
+    rafId = window.requestAnimationFrame(loop);
+    draw();
+  };
+  const stop = () => {
+    running = false;
+    window.cancelAnimationFrame(rafId);
+  };
+  const start = () => {
+    if (running || disposed || !visible || document.hidden) return;
+    clock.getDelta();
+    // Without motion there is nothing to replay: one image per change is enough.
+    if (reducedMotion) {
+      window.requestAnimationFrame(draw);
+      return;
+    }
+    running = true;
+    rafId = window.requestAnimationFrame(loop);
+  };
+
+  const resize = () => {
+    if (!canvas.clientWidth || canvas.clientWidth === size) return;
+    size = canvas.clientWidth;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(size, size, false);
+    // On a small screen the medallions grow, to keep their names readable and
+    // their targets wide enough for a thumb.
+    const pixels = size / VIEW / 2;
+    const scale = Math.min(1.28, Math.max(1, 34 / (MEDALLION * pixels)));
+    stations.forEach(({ group }) => group.scale.setScalar(scale));
+    host.style.setProperty('--medallion', `${(MEDALLION * 2 * scale * pixels).toFixed(1)}px`);
+    start();
+  };
+
   const onPointerMove = (event) => {
-    if (!finePointer || reducedMotion) return;
-    const rect = host.getBoundingClientRect();
-    pointer.targetX = ((event.clientX - rect.left) / rect.width - 0.5) * 0.07;
-    pointer.targetY = ((event.clientY - rect.top) / rect.height - 0.5) * -0.055;
+    const { left, top, width, height } = host.getBoundingClientRect();
+    pointer.targetX = ((event.clientX - left) / width - 0.5) * 0.3;
+    pointer.targetY = ((event.clientY - top) / height - 0.5) * 0.24;
   };
   const onPointerLeave = () => { pointer.targetX = 0; pointer.targetY = 0; };
   if (finePointer && !reducedMotion) {
@@ -251,137 +590,111 @@ export function createAstrolabe() {
     host.addEventListener('pointerleave', onPointerLeave, { passive: true });
   }
 
-  const resize = () => {
-    const rect = host.getBoundingClientRect();
-    width = Math.max(1, rect.width);
-    height = Math.max(1, rect.height);
-    const aspect = width / height;
-    const halfHeight = 2.78;
-    camera.left = -halfHeight * aspect;
-    camera.right = halfHeight * aspect;
-    camera.top = halfHeight;
-    camera.bottom = -halfHeight;
-    camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 760 ? 1.25 : 1.6));
-    renderer.setSize(width, height, false);
-  };
-
-  const stop = () => {
-    running = false;
-    if (rafId) window.cancelAnimationFrame(rafId);
-    rafId = 0;
-  };
-  const start = () => {
-    if (running || !visible || document.hidden) return;
-    running = true;
-    rafId = window.requestAnimationFrame(render);
-  };
-  const observer = 'IntersectionObserver' in window
-    ? new IntersectionObserver((entries) => {
-      visible = entries[0]?.isIntersecting ?? true;
-      if (visible) start(); else stop();
-    }, { threshold: 0.01 })
-    : null;
-  observer?.observe(host);
-  const onVisibilityChange = () => {
-    if (document.hidden) stop();
-    else {
-      resize();
-      if (visible) start();
+  const whenIdle = window.requestIdleCallback ?? ((task) => window.setTimeout(task, 50));
+  let preparing = false;
+  const prepare = () => {
+    if (disposed) return;
+    // Never while the letter is on its way: that scene needs every frame.
+    if (!visible && document.body.classList.contains('is-in-flight')) {
+      window.setTimeout(prepare, 1000);
+      return;
     }
+    if (chores.length) {
+      chores.shift()();
+      if (visible) window.requestAnimationFrame(prepare); else whenIdle(prepare);
+      return;
+    }
+    // The shaders are compiled aside, so that the first image does not freeze the page.
+    renderer.compileAsync(scene, camera).catch(() => undefined).then(() => {
+      ready = true;
+      host.classList.add('is-ready');
+      start();
+    });
   };
+  // The engravings need the editorial font.
+  const fontReady = document.fonts?.load
+    ? document.fonts.load('400 40px "Instrument Serif"').catch(() => undefined)
+    : Promise.resolve();
+  const prepareOnce = () => {
+    if (preparing) return;
+    preparing = true;
+    fontReady.then(prepare);
+  };
+  // Once the opening of the page is over.
+  window.setTimeout(prepareOnce, 4200);
+
+  const observer = new IntersectionObserver((entries) => {
+    visible = entries.at(-1).isIntersecting;
+    if (visible) {
+      prepareOnce();
+      start();
+    } else stop();
+  });
+  observer.observe(host);
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(canvas);
+  const onVisibilityChange = () => { if (document.hidden) stop(); else start(); };
   document.addEventListener('visibilitychange', onVisibilityChange);
-
-  const render = () => {
-    if (!running) return;
-    if (!document.hidden && visible) {
-      const elapsed = clock.getElapsedTime();
-      const mechanicalTime = reducedMotion ? 0 : elapsed;
-      const motion = reducedMotion ? 0 : 1;
-      pointer.x += (pointer.targetX - pointer.x) * 0.035;
-      pointer.y += (pointer.targetY - pointer.y) * 0.035;
-      instrument.rotation.x += (pointer.y - instrument.rotation.x) * 0.025;
-      instrument.rotation.y += (pointer.x - instrument.rotation.y) * 0.025;
-
-      if (!reducedMotion) {
-        outerGimbal.rotation.z += ((targetOuterAngle + Math.sin(mechanicalTime * 0.17) * 0.035) - outerGimbal.rotation.z) * 0.018;
-        middleGimbal.rotation.z += (-mechanicalTime * 0.035 - middleGimbal.rotation.z) * 0.018;
-        innerGimbal.rotation.z += (mechanicalTime * 0.052 - innerGimbal.rotation.z) * 0.018;
-        outerGimbal.rotation.x = 0.13 + Math.sin(mechanicalTime * 0.23) * 0.018;
-        middleGimbal.rotation.y = 0.18 + Math.sin(mechanicalTime * 0.19 + 1.2) * 0.035;
-        innerGimbal.rotation.x = 0.27 + Math.sin(mechanicalTime * 0.16 + 2.1) * 0.035;
-      } else {
-        outerGimbal.rotation.z += (targetOuterAngle - outerGimbal.rotation.z) * 0.12;
-      }
-
-      const angleDifference = Math.atan2(Math.sin(targetNeedleAngle - needle.rotation.z), Math.cos(targetNeedleAngle - needle.rotation.z));
-      needle.rotation.z += angleDifference * (reducedMotion ? 1 : 0.055);
-      if (reducedMotion) pivotLight.color.copy(targetLightColor);
-      else pivotLight.color.lerp(targetLightColor, 0.045);
-
-      Object.entries(starObjects).forEach(([key, item], index) => {
-        const active = selectedKey === key;
-        const pulse = reducedMotion ? 1 : (active
-          ? 1 + Math.sin(mechanicalTime * 2.6) * 0.045
-          : 1 + Math.sin(mechanicalTime * 1.35 + index) * 0.018);
-        item.group.scale.setScalar(pulse * (active ? 1.22 : 1));
-        item.orbit.rotation.z += (active ? 0.006 : 0.0015) * motion;
-        item.orbit.material.opacity = active ? 0.96 : 0.5;
-        const targetIntensity = active ? 0.86 : 0.2;
-        item.star.material.emissiveIntensity += (targetIntensity - item.star.material.emissiveIntensity) * (reducedMotion ? 1 : 0.06);
-      });
-
-      renderer.render(scene, camera);
-    }
-    rafId = window.requestAnimationFrame(render);
-  };
-
   resize();
-  window.addEventListener('resize', resize, { passive: true });
-  start();
 
   return {
     select(key) {
-      const data = WISHES[key];
-      if (!data) return;
+      if (!WISHES[key]) return;
+      const { azimuth, pose: [middlePose, innerPose] } = WISHES[key];
+      const bearing = -THREE.MathUtils.degToRad(azimuth);
+      const { needle: hand, slider: scale, middle: outside, inner: inside } = parts;
+      const changed = selectedKey !== key;
       selectedKey = key;
-      targetNeedleAngle = data.angle;
-      targetOuterAngle = -data.angle * 0.12;
-      targetLightColor.set(data.color);
-      Object.entries(starObjects).forEach(([wishKey, item]) => {
-        const active = wishKey === key;
-        item.star.material.color.set(active ? data.color : '#bda477');
-        item.star.material.emissive.set(active ? data.color : '#3b3020');
-        item.orbit.material.color.set(active ? data.color : '#b99a65');
-      });
+      hand.target = hand.angle + shortestTurn(hand.angle, bearing);
+      // The index takes the long way, and each gimbal turns over at least once.
+      const detour = shortestTurn(scale.angle, bearing);
+      scale.target = scale.angle + (Math.abs(detour) < 0.01 ? 0 : detour - Math.sign(detour) * FULL_TURN);
+      if (changed) {
+        outside.target = middlePose + Math.ceil((outside.angle + 2 - middlePose) / Math.PI) * Math.PI;
+        inside.target = innerPose + Math.floor((inside.angle - 3 - innerPose) / Math.PI) * Math.PI;
+      }
+      locked = false;
+      if (reducedMotion) Object.values(parts).forEach(settle);
+      start();
+    },
+    // The star under the pointer or the focus lights up a little.
+    hover(key) {
+      hoveredKey = key;
+      start();
     },
     reset() {
       selectedKey = null;
-      targetNeedleAngle = 0;
-      targetOuterAngle = 0;
-      targetLightColor.set('#dfc798');
-      Object.values(starObjects).forEach((item) => {
-        item.star.material.color.set('#bda477');
-        item.star.material.emissive.set('#3b3020');
-        item.orbit.material.color.set('#b99a65');
-      });
+      hoveredKey = null;
+      locked = true;
+      elapsed = 0;
+      // Whole turns are dropped so that nothing unwinds on screen.
+      [[parts.needle, -0.8], [parts.slider, 0.8], [parts.middle, WAITING_POSE[0]], [parts.inner, WAITING_POSE[1]]]
+        .forEach(([part, angle]) => {
+          part.target = angle;
+          settle(part);
+        });
+      start();
     },
-    resize,
+    setApart(value) {
+      apart = Math.min(1, Math.max(0, value));
+      host.classList.toggle('is-apart', apart > 0.06);
+    },
+    setStarsAway(away) { starsAway = away; },
     dispose() {
+      disposed = true;
       stop();
-      window.removeEventListener('resize', resize);
+      observer.disconnect();
+      resizeObserver.disconnect();
       host.removeEventListener('pointermove', onPointerMove);
       host.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      observer?.disconnect();
-      renderer.dispose();
       scene.traverse((object) => {
-        if (object.geometry) object.geometry.dispose();
-        if (object.material) {
-          const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach((material) => material.dispose());
-        }
+        object.geometry?.dispose();
+        object.material?.dispose();
       });
+      textures.forEach((texture) => texture.dispose());
+      room?.dispose();
+      renderer.dispose();
     }
   };
 }

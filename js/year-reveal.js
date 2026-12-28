@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeFacetedStar } from './astrolabe.js';
 
 const NOOP = {
   setProgress() {},
@@ -155,15 +156,16 @@ export function createYearReveal({ onConverge, onForm } = {}) {
   });
 
   const sourceStars = [];
-  const starGeometry = new THREE.OctahedronGeometry(0.095, 0);
+  const starRadius = 0.21;
+  const starGeometry = makeFacetedStar(starRadius, 0.05);
   const starColors = ['#dfc798', '#c98380', '#8ea7b5', '#a4b489'];
   starColors.forEach((color, index) => {
     const group = new THREE.Group();
-    const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 });
+    const material = new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, opacity: 0.95 });
     const star = new THREE.Mesh(starGeometry, material);
     group.add(star);
     const ringMaterial = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.58, side: THREE.DoubleSide });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.0045, 5, 48), ringMaterial);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.0045, 5, 64), ringMaterial);
     ring.rotation.x = Math.PI * 0.32;
     group.add(ring);
     scene.add(group);
@@ -194,6 +196,8 @@ export function createYearReveal({ onConverge, onForm } = {}) {
   let targetProgress = reducedMotion ? 1 : 0;
   let easedProgress = targetProgress;
   let born = false;
+  let starsHere = true;
+  let chosenStar = -1;
   let elapsed = 0;
   let rafId = 0;
   let visible = true;
@@ -222,6 +226,18 @@ export function createYearReveal({ onConverge, onForm } = {}) {
 
   // Same bearings as the four wishes on the astrolabe: 000°, 090°, 180°, 270°.
   const starBearings = [Math.PI / 2, 0, -Math.PI / 2, Math.PI];
+
+  const starScale = (index) => (index === chosenStar ? 1.55 : 1.15);
+  const placeStar = (index, flight) => {
+    const [x, y] = pointOnRing(ringSpecs[0], starBearings[index] + uniforms.uOrbit.value);
+    const turn = flight * SWIRL;
+    const radius = ringRadius * (1 - flight);
+    return [
+      (x * Math.cos(turn) - y * Math.sin(turn)) * radius,
+      (x * Math.sin(turn) + y * Math.cos(turn)) * radius,
+      0.2
+    ];
+  };
 
   // Stratified sampling: one jittered grain per cell keeps the stipple even,
   // like an engraving, where plain random picks would clump. Each target has
@@ -394,7 +410,6 @@ export function createYearReveal({ onConverge, onForm } = {}) {
       elapsed += delta;
       uniforms.uOrbit.value += delta * 0.022;
     }
-    const orbit = uniforms.uOrbit.value;
     uniforms.uProgress.value = p;
     uniforms.uTime.value = elapsed;
     if (born !== p >= BORN) {
@@ -412,17 +427,10 @@ export function createYearReveal({ onConverge, onForm } = {}) {
 
     const flight = smoothstep(CONVERGE[0], CONVERGE[1] - 0.02, p);
     const fade = 1 - smoothstep(FORM[0] - 0.03, FORM[0] + 0.03, p);
-    const turn = flight * SWIRL;
     sourceStars.forEach((item, index) => {
-      const [x, y] = pointOnRing(ringSpecs[0], starBearings[index] + orbit);
-      const radius = ringRadius * (1 - flight);
-      item.group.visible = fade > 0;
-      item.group.position.set(
-        (x * Math.cos(turn) - y * Math.sin(turn)) * radius,
-        (x * Math.sin(turn) + y * Math.cos(turn)) * radius,
-        0.2
-      );
-      item.group.scale.setScalar(mix(1.15, 0.7, flight) * (1 + Math.sin(elapsed * 2.2 + index) * 0.045));
+      item.group.visible = starsHere && fade > 0;
+      item.group.position.set(...placeStar(index, flight));
+      item.group.scale.setScalar(starScale(index) * mix(1, 0.6, flight) * (1 + Math.sin(elapsed * 2.2 + index) * 0.045));
       item.material.opacity = fade;
       item.ringMaterial.opacity = fade * 0.58 * (1 - flight);
       item.ring.rotation.z = elapsed * (index % 2 ? 0.18 : -0.15);
@@ -469,8 +477,25 @@ export function createYearReveal({ onConverge, onForm } = {}) {
     setProgress(progress) {
       if (!reducedMotion) targetProgress = clamp01(progress);
     },
-    setAccent(color) {
+    // `chosen`: rank of the selected star, or nothing before any choice.
+    setAccent(color, chosen = -1) {
       accent.set(color);
+      chosenStar = chosen;
+    },
+    // Where a star waits before the convergence, in viewport pixels.
+    locateStar(index) {
+      const { left, top } = canvas.getBoundingClientRect();
+      const [x, y, z] = placeStar(index, 0);
+      const zoom = unit * CAMERA_Z / (CAMERA_Z - z);
+      return {
+        x: left + width / 2 + x * zoom,
+        y: top + height / 2 - y * zoom,
+        size: starRadius * 2 * starScale(index) * zoom
+      };
+    },
+    // False while the stars are still on their way from the astrolabe.
+    setStarsHere(here) {
+      starsHere = here;
     },
     reset() {
       if (reducedMotion) return;

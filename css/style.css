@@ -281,36 +281,6 @@ main { position: relative; z-index: 2; }
 .voeux { background: linear-gradient(180deg, rgba(13,23,34,.45), rgba(16,26,39,.15)); }
 .voeux__layout { display: grid; grid-template-columns: minmax(270px, .85fr) minmax(440px, 1.15fr); gap: clamp(35px, 7vw, 100px); align-items: center; }
 .voeux__heading { max-width: 430px; }
-.selected-wish { display: grid; grid-template-columns: 1fr; gap: 7px; margin-top: 35px; padding: 15px 18px 16px; border-left: 1px solid var(--gold); background: rgba(233,224,204,.035); min-height: 90px; }
-.selected-wish__label { color: var(--gold); font-size: 7px; letter-spacing: .17em; }
-.selected-wish strong { font-family: var(--serif); font-size: 25px; font-weight: 400; letter-spacing: .02em; }
-.selected-wish > span:last-child { color: rgba(233,224,204,.5); font-size: 9px; }
-.astrolabe { position: relative; width: min(43vw, 520px); min-width: 390px; aspect-ratio: 1; margin: 0 auto; border-radius: 50%; }
-.astrolabe__ring { position: absolute; inset: 50%; border: 1px solid rgba(185,154,101,.34); border-radius: 50%; transform: translate(-50%, -50%); }
-.astrolabe__ring--outer { width: 96%; height: 96%; border-style: dashed; animation: slow-spin 90s linear infinite; }
-.astrolabe__ring--middle { width: 76%; height: 76%; border-color: rgba(142,167,181,.38); }
-.astrolabe__ring--inner { width: 54%; height: 54%; border-color: rgba(185,154,101,.25); }
-.astrolabe__ticks { position: absolute; inset: 3%; border-radius: 50%; background: repeating-conic-gradient(from 0deg, rgba(185,154,101,.62) 0deg .35deg, transparent .35deg 5deg); mask: radial-gradient(circle, transparent 0 48%, #000 48.3% 49.2%, transparent 49.5%); opacity: .55; }
-.astrolabe__axis { position: absolute; top: 50%; left: 8%; width: 84%; height: 1px; background: rgba(185,154,101,.24); }
-.astrolabe__axis--vertical { transform: rotate(90deg); }
-.astrolabe__center { position: absolute; top: 50%; left: 50%; display: flex; flex-direction: column; justify-content: center; align-items: center; width: 21%; aspect-ratio: 1; border: 1px solid rgba(185,154,101,.55); border-radius: 50%; background: radial-gradient(circle, rgba(185,154,101,.12), rgba(16,26,39,.9) 72%); color: var(--gold-light); transform: translate(-50%, -50%); box-shadow: 0 0 35px rgba(185,154,101,.07); }
-.astrolabe__center span { font-family: var(--serif); font-size: clamp(24px, 3vw, 36px); font-style: italic; }
-.astrolabe__center small { margin-top: 1px; font-size: 7px; letter-spacing: .2em; color: rgba(233,224,204,.5); }
-.wish-point { position: absolute; z-index: 3; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 7px; width: 91px; height: 91px; padding: 0; border: 1px solid rgba(185,154,101,.45); border-radius: 50%; background: var(--ink); color: var(--paper); transition: transform .35s ease, background .35s ease, border-color .35s ease, box-shadow .35s ease; }
-.wish-point:hover, .wish-point[aria-pressed="true"] { transform: scale(1.11); border-color: var(--gold-light); background: #1b2a38; box-shadow: 0 0 0 7px rgba(185,154,101,.07), 0 0 35px rgba(185,154,101,.15); }
-.wish-point__star { color: var(--gold-light); font-size: 19px; line-height: 1; }
-.wish-point__label { color: rgba(233,224,204,.75); font-size: 7px; letter-spacing: .13em; }
-.wish-point--joy { top: 4%; left: 50%; transform: translateX(-50%); }
-.wish-point--joy:hover, .wish-point--joy[aria-pressed="true"] { transform: translateX(-50%) scale(1.11); }
-.wish-point--love { top: 50%; right: 3%; transform: translateY(-50%); }
-.wish-point--love:hover, .wish-point--love[aria-pressed="true"] { transform: translateY(-50%) scale(1.11); }
-.wish-point--peace { bottom: 4%; left: 50%; transform: translateX(-50%); }
-.wish-point--peace:hover, .wish-point--peace[aria-pressed="true"] { transform: translateX(-50%) scale(1.11); }
-.wish-point--adventure { top: 50%; left: 3%; transform: translateY(-50%); }
-.wish-point--adventure:hover, .wish-point--adventure[aria-pressed="true"] { transform: translateY(-50%) scale(1.11); }
-.astrolabe__annotation { position: absolute; color: rgba(233,224,204,.33); font-size: 7px; letter-spacing: .15em; }
-.astrolabe__annotation--a { top: 50%; left: -7%; transform: rotate(-90deg); }
-.astrolabe__annotation--b { top: 50%; right: -8%; transform: rotate(90deg); }
 
 .year { min-height: 100svh; justify-content: center; text-align: center; background: radial-gradient(ellipse at center, rgba(185,154,101,.07), transparent 52%); }
 .year__content { position: relative; width: min(1000px, 100%); margin: 0 auto; }
@@ -364,7 +334,6 @@ main { position: relative; z-index: 2; }
 
 @keyframes pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @keyframes hint-line { 0%, 100% { transform: scaleX(.55); opacity: .45; } 50% { transform: scaleX(1); opacity: 1; } }
-@keyframes slow-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
 @keyframes sound-bars { from { height: 3px; } to { height: 12px; } }
 
 /* Motion is deliberately reduced when requested by the visitor. */
@@ -382,7 +351,6 @@ main { position: relative; z-index: 2; }
   .art-coordinate--right { right: 2%; }
   .voyage__grid, .voeux__layout { gap: 42px; }
   .map-index { right: -22px; }
-  .astrolabe { width: min(48vw, 480px); min-width: 350px; }
 }
 @media (max-width: 760px) {
   :root { --page-pad: 23px; }
@@ -417,10 +385,6 @@ main { position: relative; z-index: 2; }
   .section-title { font-size: clamp(60px, 14vw, 86px); }
   .star-map { width: 100%; padding: 13px 10px 10px; }
   .map-index { display: none; }
-  .astrolabe { width: min(88vw, 470px); min-width: 0; align-self: center; }
-  .wish-point { width: clamp(65px, 18vw, 82px); height: clamp(65px, 18vw, 82px); }
-  .wish-point__label { font-size: 6px; }
-  .astrolabe__annotation { display: none; }
   .year { min-height: 760px; min-height: 100svh; }
   .year .section-overline { margin-top: 48px; }
   .year-number { font-size: clamp(130px, 30vw, 240px); }
@@ -740,135 +704,102 @@ main { position: relative; z-index: 2; }
 }
 
 /* -------------------------------------------------------------------------
-   ACTE III — l'astrolabe mécanique
-   Le canvas Three.js porte les matières et les gimbals. Les commandes HTML
-   restent au premier plan pour conserver une interaction nette et accessible.
+   ACTE III : l'astrolabe
+   js/astrolabe.js draws the instrument and adds .is-3d. Without WebGL, the
+   engraving below takes its place. The buttons lie on the four medallions.
    ------------------------------------------------------------------------- */
-.astrolabe-stage {
-  width: min(45vw, 560px);
-  min-width: 430px;
-  margin: 0 auto;
-}
+.selected-wish { display: grid; gap: 8px; min-height: 96px; margin-top: 35px; padding: 15px 18px 16px; border-left: 1px solid var(--wish-accent, var(--gold)); background: rgba(233,224,204,.035); transition: border-color .5s ease; }
+.selected-wish__label { color: var(--wish-accent, var(--gold)); font-size: 10px; letter-spacing: .12em; transition: color .5s ease; }
+.selected-wish strong { font-family: var(--serif); font-size: 27px; font-weight: 400; letter-spacing: .02em; }
+.selected-wish > span:last-child { color: rgba(233,224,204,.72); font-size: 11px; line-height: 1.6; }
+
+.astrolabe-stage { width: min(45vw, 560px, max(430px, 100svh - 240px)); min-width: 430px; margin: 0 auto; }
 .astrolabe {
+  --medallion: clamp(70px, 7.3vw, 94px); /* measured by the script in 3D */
+  --reach: 38.8%; /* centre to star, as js/astrolabe.js projects it */
+  position: relative;
   width: 100%;
-  min-width: 0;
+  aspect-ratio: 1;
   isolation: isolate;
-  overflow: visible;
-  filter: drop-shadow(0 26px 35px rgba(0,0,0,.24));
 }
-#astrolabe-canvas {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.astrolabe__ring { z-index: 1; pointer-events: none; }
-.astrolabe__ring--outer { border-color: rgba(211,183,127,.23); border-style: solid; animation: slow-spin 130s linear infinite; }
-.astrolabe__ring--middle { border-color: rgba(142,167,181,.18); border-style: double; }
-.astrolabe__ring--inner { border-color: rgba(211,183,127,.16); }
-.astrolabe__ticks { z-index: 1; opacity: .19; }
-.astrolabe__axis { z-index: 1; background: rgba(185,154,101,.13); }
-.astrolabe__center {
-  z-index: 2;
-  width: 15%;
-  border-color: rgba(211,183,127,.34);
-  background: radial-gradient(circle, rgba(28,39,47,.88), rgba(16,26,39,.32) 74%);
-  box-shadow: 0 0 20px rgba(185,154,101,.06), inset 0 0 12px rgba(185,154,101,.05);
-  pointer-events: none;
-}
-.astrolabe__center span { font-size: clamp(17px, 2.2vw, 25px); }
-.astrolabe__center small { font-size: 6px; }
-.astrolabe__annotation { z-index: 2; }
+#astrolabe-canvas { position: absolute; inset: 0; display: none; width: 100%; height: 100%; pointer-events: none; }
+.is-3d #astrolabe-canvas { display: block; opacity: 0; transition: opacity .5s ease; }
+.is-ready #astrolabe-canvas { opacity: 1; }
+.is-3d .astrolabe__engraving { display: none; }
+.astrolabe__engraving { position: absolute; inset: 0; pointer-events: none; }
+.astrolabe__ring { position: absolute; top: 50%; left: 50%; border: 1px solid rgba(211,183,127,.3); border-radius: 50%; transform: translate(-50%, -50%); }
+.astrolabe__ring--outer { width: 84%; height: 84%; }
+.astrolabe__ring--middle { width: 60%; height: 60%; border: 3px double rgba(142,167,181,.38); }
+.astrolabe__ring--inner { width: 48%; height: 48%; }
+.astrolabe__ticks { position: absolute; inset: 8%; border-radius: 50%; background: repeating-conic-gradient(rgba(185,154,101,.62) 0deg .35deg, transparent .35deg 5deg); mask: radial-gradient(closest-side, transparent 93%, #000 93.5%); opacity: .55; }
+.astrolabe__axis { position: absolute; top: 50%; left: 12%; width: 76%; height: 1px; background: rgba(185,154,101,.2); }
+.astrolabe__axis--vertical { transform: rotate(90deg); }
+.astrolabe__center { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 15%; aspect-ratio: 1; border: 1px solid rgba(211,183,127,.45); border-radius: 50%; background: var(--ink); color: var(--gold-light); font-family: var(--serif); font-size: clamp(20px, 2.4vw, 30px); font-style: italic; transform: translate(-50%, -50%); }
+
 .wish-point {
-  z-index: 5;
-  width: clamp(76px, 7.3vw, 94px);
-  height: clamp(76px, 7.3vw, 94px);
-  border-color: rgba(185,154,101,.54);
-  background: rgba(16,26,39,.92);
-  box-shadow: 0 8px 22px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.035);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-}
-.wish-point::before {
-  content: '';
+  --x: 0;
+  --y: 0;
   position: absolute;
-  inset: -6px;
-  border: 1px solid rgba(185,154,101,0);
+  top: calc(50% + var(--y) * var(--reach));
+  left: calc(50% + var(--x) * var(--reach));
+  width: var(--medallion);
+  height: var(--medallion);
+  padding: 0;
+  border: 1px solid rgba(185,154,101,.54);
   border-radius: 50%;
-  transform: scale(.88);
-  transition: transform .45s ease, border-color .45s ease;
+  background: var(--ink);
+  color: var(--paper);
+  transform: translate(-50%, -50%);
+  transition: background .35s ease, border-color .35s ease;
 }
-.wish-point:hover,
-.wish-point[aria-pressed="true"] {
-  border-color: var(--wish-accent, var(--gold-light));
-  background: rgba(25,39,50,.96);
-  box-shadow: 0 8px 26px rgba(0,0,0,.3), 0 0 28px color-mix(in srgb, var(--wish-accent, var(--gold-light)) 17%, transparent);
-}
-.wish-point[aria-pressed="true"]::before {
-  border-color: color-mix(in srgb, var(--wish-accent, var(--gold-light)) 65%, transparent);
-  transform: scale(1);
-}
-.wish-point__star { color: var(--wish-accent, var(--gold-light)); transition: color .45s ease, transform .45s ease; }
-.wish-point[aria-pressed="true"] .wish-point__star { transform: rotate(45deg) scale(1.12); }
-.wish-point__label { position: relative; z-index: 1; }
-.astrolabe-readout {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 4px 0;
-  border-top: 1px solid rgba(185,154,101,.24);
-  color: rgba(233,224,204,.42);
-  font-size: 7px;
-  letter-spacing: .13em;
-}
+.wish-point--joy { --y: -1; --wish: #dfc798; }
+.wish-point--love { --x: 1; --wish: #c98380; }
+.wish-point--peace { --y: 1; --wish: #8ea7b5; }
+.wish-point--adventure { --x: -1; --wish: #a4b489; }
+.wish-point:hover, .wish-point[aria-pressed="true"] { border-color: var(--wish); background: #1b2a38; }
+/* Same place and same size as the 3D star: the flight to act IV starts from it. */
+.wish-point__star { position: absolute; top: 19%; left: 28%; width: 44%; height: 44%; color: var(--wish); transition: transform .5s ease; }
+.wish-point[aria-pressed="true"] .wish-point__star { transform: rotate(45deg); }
+.wish-point__label { position: absolute; inset: auto 0 17%; text-indent: .05em; color: rgba(233,224,204,.86); font-size: 10px; letter-spacing: .05em; line-height: 1; transition: color .35s ease, opacity .35s ease; }
+.wish-point:hover .wish-point__label, .wish-point[aria-pressed="true"] .wish-point__label { color: #fff6e4; }
+.is-3d .wish-point { border-color: transparent; background: none; }
+.is-3d .wish-point__star { visibility: hidden; transform: none; }
+.is-apart .wish-point__label { opacity: 0; }
+.astrolabe .wish-point:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
+
+.astrolabe-readout { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 14px; margin-top: 8px; padding: 13px 4px 0; border-top: 1px solid rgba(185,154,101,.24); color: rgba(233,224,204,.74); font-size: 10px; letter-spacing: .08em; }
 .astrolabe-readout__signal { display: inline-flex; align-items: center; gap: 9px; }
-.astrolabe-readout__signal i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgba(185,154,101,.7);
-  box-shadow: 0 0 8px rgba(185,154,101,.3);
-}
+.astrolabe-readout__signal i { width: 5px; height: 5px; border-radius: 50%; background: var(--wish-accent, var(--gold)); transition: background .5s ease; }
 .astrolabe-readout__signal b { font-weight: 400; }
-.astrolabe-instruction {
-  margin: 8px 4px 0;
-  color: rgba(233,224,204,.32);
-  font-family: var(--serif);
-  font-size: 15px;
-  font-style: italic;
-  letter-spacing: .01em;
-}
+.astrolabe-instruction { margin: 9px 4px 0; color: rgba(233,224,204,.74); font-family: var(--serif); font-size: 18px; font-style: italic; letter-spacing: .01em; }
+
+/* The four stars on their way to act IV, in the coordinates of the page. */
+.star-flight { position: absolute; z-index: 1; inset: 0; overflow: clip; visibility: hidden; pointer-events: none; }
+.star-flight.is-flying { visibility: visible; }
+.star-flight svg { position: absolute; top: -50px; left: -50px; width: 100px; height: 100px; will-change: transform; }
+.star-symbols { position: absolute; width: 0; height: 0; }
+
 .year-number { color: var(--wish-accent, var(--paper)); transition: color 1.1s ease; }
 .year__constellation::before { background: linear-gradient(90deg, transparent, var(--wish-accent, var(--gold)), transparent); transition: background 1s ease; }
 .year__constellation span { background: var(--wish-accent, var(--gold-light)); box-shadow: 0 0 9px var(--wish-accent, var(--gold)); transition: background 1s ease, box-shadow 1s ease; }
-.selected-wish { border-left-color: var(--wish-accent, var(--gold)); transition: border-color .5s ease; }
-.selected-wish__label { color: var(--wish-accent, var(--gold)); transition: color .5s ease; }
 
+@media (max-height: 760px) {
+  .voeux__layout { align-items: start; }
+}
 @media (max-width: 980px) {
   .astrolabe-stage { width: min(48vw, 520px); min-width: 350px; }
 }
 @media (max-width: 860px) {
   .voeux__layout { display: flex; flex-direction: column; align-items: stretch; gap: 42px; }
   .voeux__heading { max-width: 520px; }
-  .astrolabe-stage { width: min(72vw, 520px); min-width: 0; align-self: center; }
+  .astrolabe-stage { width: min(72vw, 520px, max(290px, 100svh - 95px)); min-width: 0; align-self: center; }
 }
 @media (max-width: 760px) {
-  .astrolabe-stage { width: min(88vw, 470px); min-width: 0; align-self: center; }
-  .astrolabe { width: 100%; }
-  .wish-point { width: clamp(65px, 18vw, 82px); height: clamp(65px, 18vw, 82px); }
-  .astrolabe-readout { font-size: 6px; letter-spacing: .09em; }
-  .astrolabe-instruction { font-size: 14px; }
-}
-@media (max-width: 390px) {
-  .astrolabe-readout { flex-wrap: wrap; }
+  .astrolabe-stage { width: min(94vw, 470px); margin-inline: calc((100% - min(94vw, 470px)) / 2); }
+  .wish-point__label { font-size: 9px; letter-spacing: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .astrolabe__ring--outer { animation: none; }
-  .wish-point, .wish-point::before, .wish-point__star { transition: none; }
+  .wish-point, .wish-point__star, .wish-point__label { transition: none; }
 }
 
 /* ACT IV: the year is assembled from the dust of the armillary rings. */

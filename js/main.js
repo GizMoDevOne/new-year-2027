@@ -7,10 +7,10 @@ const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
 
 const wishData = {
-  joie: { title: 'JOIE', description: 'Des éclats de rire et des bonheurs minuscules, souvent et sans raison.', line: 'Je te souhaite une année qui déborde de joie.', color: '#dfc798', azimuth: '000°' },
-  amour: { title: 'AMOUR', description: 'Des liens qui grandissent, des présences qui réchauffent et des élans partagés.', line: 'Je te souhaite une année pleine d’amour et de belles rencontres.', color: '#c98380', azimuth: '090°' },
-  serenite: { title: 'SÉRÉNITÉ', description: 'Du calme au bon moment, de l’espace pour respirer et la confiance d’avancer.', line: 'Je te souhaite une année douce, paisible et lumineuse.', color: '#8ea7b5', azimuth: '180°' },
-  aventure: { title: 'AVENTURE', description: 'Des chemins nouveaux, des projets qui prennent vie et quelques détours merveilleux.', line: 'Je te souhaite une année riche en découvertes et en aventures.', color: '#a4b489', azimuth: '270°' }
+  joie: { title: 'JOIE', description: 'Des éclats de rire et des bonheurs minuscules, souvent et sans raison.', line: 'Je te souhaite une année qui déborde de joie.', color: '#dfc798' },
+  amour: { title: 'AMOUR', description: 'Des liens qui grandissent, des présences qui réchauffent et des élans partagés.', line: 'Je te souhaite une année pleine d’amour et de belles rencontres.', color: '#c98380' },
+  serenite: { title: 'SÉRÉNITÉ', description: 'Du calme au bon moment, de l’espace pour respirer et la confiance d’avancer.', line: 'Je te souhaite une année douce, paisible et lumineuse.', color: '#8ea7b5' },
+  aventure: { title: 'AVENTURE', description: 'Des chemins nouveaux, des projets qui prennent vie et quelques détours merveilleux.', line: 'Je te souhaite une année riche en découvertes et en aventures.', color: '#a4b489' }
 };
 
 function safeName(value, fallback) {
@@ -364,12 +364,23 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
   };
 }
 
+// The readout counts the degrees while the needle turns, then locks.
+function showAim(degrees, locked) {
+  const azimuth = `AZIMUT ${String(degrees).padStart(3, '0')}°`;
+  $('#astrolabe-azimuth').textContent = locked ? `${azimuth} / 2027` : azimuth;
+  if (!locked) return;
+  $('#astrolabe-status').textContent = `AZIMUT VERROUILLÉ · ${wishData[document.body.dataset.wish].title}`;
+  $('#astrolabe-instruction').textContent = 'Ton cap est réglé. La route continue vers 2027.';
+}
+
 function setupWishes(audio, astrolabe, yearReveal) {
   const buttons = $$('.wish-point');
   const title = $('#selected-wish-title');
   const description = $('#selected-wish-description');
   const finalLine = $('#final-wish-line');
   buttons.forEach((button, index) => {
+    ['pointerenter', 'focus'].forEach((type) => button.addEventListener(type, () => astrolabe.hover(button.dataset.wish)));
+    ['pointerleave', 'blur'].forEach((type) => button.addEventListener(type, () => astrolabe.hover(null)));
     button.addEventListener('click', () => {
       const key = button.dataset.wish;
       const data = wishData[key];
@@ -378,19 +389,59 @@ function setupWishes(audio, astrolabe, yearReveal) {
       title.textContent = data.title;
       description.textContent = data.description;
       finalLine.textContent = data.line;
-      astrolabe.select(key);
-      yearReveal.setAccent(data.color);
-      $('#astrolabe-status').textContent = `AZIMUT VERROUILLÉ · ${data.title}`;
-      $('#astrolabe-azimuth').textContent = `AZIMUT ${data.azimuth} / 2027`;
+      $('#astrolabe-status').textContent = 'RÉGLAGE EN COURS';
+      $('#astrolabe-instruction').textContent = 'L’aiguille se cale sur ton étoile.';
       document.documentElement.style.setProperty('--wish-accent', data.color);
       document.body.dataset.wish = key;
+      astrolabe.select(key);
+      yearReveal.setAccent(data.color, index);
       audio.select(index);
       if (window.gsap) {
         gsap.fromTo('.selected-wish', { x: -7, opacity: 0.55 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power2.out' });
-        gsap.fromTo(button.querySelector('.wish-point__star'), { rotate: -35, scale: 0.7 }, { rotate: 0, scale: 1.15, duration: 0.6, ease: 'back.out(2)' });
       }
     });
   });
+}
+
+// The four stars leave the astrolabe for the rings of act IV, the chosen one
+// first. Between the two canvases they are plain elements, measured at both ends
+// and placed in the page itself, so that they scroll with it.
+const IGNITION = 0.07;
+
+function setupStarFlight(astrolabe, yearReveal) {
+  if (!yearReveal.locateStar) return () => {};
+  const layer = $('#star-flight');
+  const stars = $$('svg', layer);
+  const origins = $$('.wish-point__star');
+  const buttons = $$('.wish-point');
+  const { interpolate, clamp } = gsap.utils;
+  return (progress) => {
+    const flying = progress > IGNITION && progress < 1;
+    astrolabe.setStarsAway(progress > IGNITION);
+    yearReveal.setStarsHere(progress === 1);
+    layer.classList.toggle('is-flying', flying);
+    if (!flying) return;
+
+    const page = layer.getBoundingClientRect();
+    const first = Math.max(0, buttons.findIndex((button) => button.getAttribute('aria-pressed') === 'true'));
+    const legs = stars.map((_, index) => {
+      const { left, top, width } = origins[index].getBoundingClientRect();
+      const rank = (index - first + 4) % 4;
+      return {
+        from: { x: left + width / 2, y: top + width / 2, size: width },
+        to: yearReveal.locateStar(index),
+        time: clamp(0, 1, (progress - IGNITION - rank * 0.045) / (1 - IGNITION - 0.135))
+      };
+    });
+    stars.forEach((star, index) => {
+      const { from, to, time } = legs[index];
+      // Sideways first, then down: the way out of an orbit is a curve.
+      const x = interpolate(from.x, to.x, 1 - (1 - time) ** 2) - page.left;
+      const y = interpolate(from.y, to.y, time * time * (1.7 - 0.7 * time)) - page.top;
+      const size = interpolate(from.size, to.size, time) * (1 + Math.sin(time * Math.PI) * 0.35);
+      star.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(time * 180).toFixed(1)}deg) scale(${(size / 100).toFixed(4)})`;
+    });
+  };
 }
 
 function setupShare() {
@@ -535,6 +586,7 @@ function setupRestart(resetEnvelope, resetFinalLetter, astrolabe, yearReveal, an
     $('#final-wish-line').textContent = 'Que 2027 soit une belle aventure.';
     $('#astrolabe-status').textContent = 'INSTRUMENT EN ATTENTE';
     $('#astrolabe-azimuth').textContent = 'AZIMUT — — —';
+    $('#astrolabe-instruction').textContent = 'Sélectionne une étoile pour régler ta route.';
     document.documentElement.style.setProperty('--wish-accent', '#dfc798');
     delete document.body.dataset.wish;
     astrolabe.reset();
@@ -641,7 +693,7 @@ function setupVoyageExperience(cosmos, audio, reducedMotion) {
   };
 }
 
-function setupAnimations(cosmos, audio, reducedMotion, yearReveal) {
+function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
   const progressFill = $('#progress-fill');
   const chapters = $$('.chapter');
   const voyage = setupVoyageExperience(cosmos, audio, reducedMotion);
@@ -766,10 +818,32 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal) {
     scrollTrigger: { trigger: '#voeux', start: 'top 90%', end: 'top 30%', scrub: 1 }
   });
 
-  // Act III -> IV: the chosen constellation tilts out of the way as 2027 arrives.
-  gsap.fromTo('.astrolabe', exitStart, {
-    y: -48, scale: 0.88, rotate: -12, autoAlpha: 0.32, ease: 'none', immediateRender: false,
-    scrollTrigger: { trigger: '#annee', start: 'top 88%', end: 'top 24%', scrub: 1 }
+  // Act III: the instrument is assembled in front of the visitor. On the way to
+  // act IV it comes apart again and lets its four stars go. Measured on the
+  // instrument itself: on a phone the next act shows up while it is still in use.
+  const pieces = { entering: 1, leaving: 0 };
+  const assemble = () => astrolabe.setApart(Math.max(pieces.entering, pieces.leaving));
+  assemble();
+  gsap.to(pieces, {
+    entering: 0, duration: 2.2, ease: 'power3.inOut', onUpdate: assemble,
+    scrollTrigger: { trigger: '.astrolabe-stage', start: 'top 74%', once: true }
+  });
+  gsap.to(pieces, {
+    leaving: 1, ease: 'none', onUpdate: assemble,
+    scrollTrigger: { trigger: '.astrolabe-stage', start: 'center 36%', end: 'center -2%', scrub: 0.6 }
+  });
+  gsap.fromTo('.astrolabe', { autoAlpha: 1 }, {
+    autoAlpha: 0, ease: 'none', immediateRender: false,
+    scrollTrigger: { trigger: '.astrolabe-stage', start: 'center 14%', end: 'center -14%', scrub: true }
+  });
+  const flyStars = setupStarFlight(astrolabe, yearReveal);
+  ScrollTrigger.create({
+    trigger: '.astrolabe-stage',
+    start: 'center 36%',
+    endTrigger: '#annee',
+    end: 'top 22%',
+    onUpdate(self) { flyStars(self.progress); },
+    onRefresh(self) { flyStars(self.progress); }
   });
   gsap.to('.voeux__heading', {
     y: -28, autoAlpha: 0.42, ease: 'none',
@@ -833,7 +907,7 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal) {
 function main() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cosmos = createCosmos();
-  const astrolabe = createAstrolabe();
+  const astrolabe = createAstrolabe({ onAim: showAim });
   const audio = createAudio();
   const yearReveal = createYearReveal({ onConverge: audio.converge, onForm: audio.reveal });
   setupPersonalization();
@@ -843,7 +917,7 @@ function main() {
   const resetFinalLetter = setupFinalLetter(audio, reducedMotion);
   setupWishes(audio, astrolabe, yearReveal);
   setupShare();
-  const animations = setupAnimations(cosmos, audio, reducedMotion, yearReveal);
+  const animations = setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe);
   setupRestart(resetEnvelope, resetFinalLetter, astrolabe, yearReveal, animations);
 }
 

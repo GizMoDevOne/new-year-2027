@@ -44,7 +44,17 @@
 
   <div class="progress-rail" aria-hidden="true"><span id="progress-fill"></span></div>
 
+  <svg class="star-symbols" aria-hidden="true">
+    <symbol id="facet-star" viewBox="0 0 100 100"><polygon fill="currentColor" points="50,0 53.8,40.8 73.3,26.7 59.2,46.2 100,50 59.2,53.8 73.3,73.3 53.8,59.2 50,100 46.2,59.2 26.7,73.3 40.8,53.8 0,50 40.8,46.2 26.7,26.7 46.2,40.8"/><path fill="#0b141e" fill-opacity=".45" d="M50,50L50,0L53.8,40.8ZM50,50L73.3,26.7L59.2,46.2ZM50,50L100,50L59.2,53.8ZM50,50L73.3,73.3L53.8,59.2ZM50,50L50,100L46.2,59.2ZM50,50L26.7,73.3L40.8,53.8ZM50,50L0,50L40.8,46.2ZM50,50L26.7,26.7L46.2,40.8Z"/></symbol>
+  </svg>
+
   <main id="main-content" tabindex="-1">
+    <div class="star-flight" id="star-flight" aria-hidden="true">
+      <svg color="#dfc798"><use href="#facet-star"/></svg>
+      <svg color="#c98380"><use href="#facet-star"/></svg>
+      <svg color="#8ea7b5"><use href="#facet-star"/></svg>
+      <svg color="#a4b489"><use href="#facet-star"/></svg>
+    </div>
     <!-- ACTE 01 : LE BUREAU CÉLESTE -->
     <section class="chapter hero" id="accueil" data-chapter="01" tabindex="-1">
       <div class="hero__inner layout-wrap">
@@ -97,6 +107,7 @@
                   <span class="envelope__flap-mark">✳</span>
                   <div class="wax-seal wax-seal--upper" aria-hidden="true"><span class="wax-seal__disc"><i class="wax-seal__rim"></i><b class="wax-seal__symbol">✳</b></span></div>
                 </div>
+                <div class="envelope__light" aria-hidden="true"></div>
                 <div class="envelope__seam" aria-hidden="true"></div>
                 <div class="envelope__postmark" aria-hidden="true"><span>31</span><i></i><small>DÉC. 26</small></div>
                 <div class="wax-seal wax-seal--lower" aria-hidden="true">
@@ -107,7 +118,6 @@
               </div>
             </div>
           </div>
-                <div class="envelope__light" aria-hidden="true"></div>
 
           <span class="dispatch-spark dispatch-spark--one" aria-hidden="true"></span>
           <span class="dispatch-spark dispatch-spark--two" aria-hidden="true"></span>
@@ -254,25 +264,25 @@
         <div class="astrolabe-stage">
           <div class="astrolabe" id="astrolabe">
             <canvas id="astrolabe-canvas" aria-hidden="true"></canvas>
-            <div class="astrolabe__ring astrolabe__ring--outer" aria-hidden="true"></div>
-            <div class="astrolabe__ring astrolabe__ring--middle" aria-hidden="true"></div>
-            <div class="astrolabe__ring astrolabe__ring--inner" aria-hidden="true"></div>
-            <div class="astrolabe__ticks" aria-hidden="true"></div>
-            <div class="astrolabe__axis astrolabe__axis--horizontal" aria-hidden="true"></div>
-            <div class="astrolabe__axis astrolabe__axis--vertical" aria-hidden="true"></div>
-            <div class="astrolabe__center" aria-hidden="true"><span>PC</span><small>2027</small></div>
-            <button class="wish-point wish-point--joy" type="button" data-wish="joie" aria-label="Choisir joie" aria-pressed="false"><span class="wish-point__star" aria-hidden="true">✳</span><span class="wish-point__label">JOIE</span></button>
-            <button class="wish-point wish-point--love" type="button" data-wish="amour" aria-label="Choisir amour" aria-pressed="false"><span class="wish-point__star" aria-hidden="true">✳</span><span class="wish-point__label">AMOUR</span></button>
-            <button class="wish-point wish-point--peace" type="button" data-wish="serenite" aria-label="Choisir sérénité" aria-pressed="false"><span class="wish-point__star" aria-hidden="true">✳</span><span class="wish-point__label">SÉRÉNITÉ</span></button>
-            <button class="wish-point wish-point--adventure" type="button" data-wish="aventure" aria-label="Choisir aventure" aria-pressed="false"><span class="wish-point__star" aria-hidden="true">✳</span><span class="wish-point__label">AVENTURE</span></button>
-            <span class="astrolabe__annotation astrolabe__annotation--a" aria-hidden="true">NORD CÉLESTE</span>
-            <span class="astrolabe__annotation astrolabe__annotation--b" aria-hidden="true">AZIMUT 2027</span>
+            <div class="astrolabe__engraving" aria-hidden="true">
+              <div class="astrolabe__ring astrolabe__ring--outer"></div>
+              <div class="astrolabe__ring astrolabe__ring--middle"></div>
+              <div class="astrolabe__ring astrolabe__ring--inner"></div>
+              <div class="astrolabe__ticks"></div>
+              <div class="astrolabe__axis"></div>
+              <div class="astrolabe__axis astrolabe__axis--vertical"></div>
+              <div class="astrolabe__center">PC</div>
+            </div>
+            <button class="wish-point wish-point--joy" type="button" data-wish="joie" aria-label="Choisir joie" aria-pressed="false"><svg class="wish-point__star" aria-hidden="true"><use href="#facet-star"/></svg><span class="wish-point__label">JOIE</span></button>
+            <button class="wish-point wish-point--love" type="button" data-wish="amour" aria-label="Choisir amour" aria-pressed="false"><svg class="wish-point__star" aria-hidden="true"><use href="#facet-star"/></svg><span class="wish-point__label">AMOUR</span></button>
+            <button class="wish-point wish-point--peace" type="button" data-wish="serenite" aria-label="Choisir sérénité" aria-pressed="false"><svg class="wish-point__star" aria-hidden="true"><use href="#facet-star"/></svg><span class="wish-point__label">SÉRÉNITÉ</span></button>
+            <button class="wish-point wish-point--adventure" type="button" data-wish="aventure" aria-label="Choisir aventure" aria-pressed="false"><svg class="wish-point__star" aria-hidden="true"><use href="#facet-star"/></svg><span class="wish-point__label">AVENTURE</span></button>
           </div>
-          <div class="astrolabe-readout" aria-live="polite">
+          <div class="astrolabe-readout">
             <span class="astrolabe-readout__signal"><i></i><b id="astrolabe-status">INSTRUMENT EN ATTENTE</b></span>
             <span id="astrolabe-azimuth">AZIMUT — — —</span>
           </div>
-          <p class="astrolabe-instruction">Sélectionne une étoile pour régler ta route.</p>
+          <p class="astrolabe-instruction" id="astrolabe-instruction">Sélectionne une étoile pour régler ta route.</p>
         </div>
       </div>
       <div class="chapter-index"><span>03</span><i></i><span>05</span></div>
