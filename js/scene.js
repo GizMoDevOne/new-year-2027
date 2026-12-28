@@ -162,7 +162,7 @@ const starFragmentShader = `
 
 // Without WebGL the page keeps every act; `farewell` tells the last one to write the
 // name as a text.
-const NO_SKY = { update() {}, setDispatch() {}, setVoyage() {}, shoot() {}, resetDispatch() {}, resize() {}, dispose() {}, farewell: null };
+const NO_SKY = { update() {}, setDispatch() {}, setVoyage() {}, shoot() {}, resetDispatch() {}, copyTo() {}, resize() {}, dispose() {}, farewell: null };
 
 export function createCosmos() {
   const canvas = document.querySelector('#cosmos');
@@ -657,6 +657,14 @@ export function createCosmos() {
       camera.position.set(0, 0, 8);
       camera.fov = width < 760 ? 61 : 54;
       camera.updateProjectionMatrix();
+    },
+    // Drawn again first: a WebGL canvas can only be copied in the same breath.
+    copyTo(target) {
+      if (!ready) return;
+      renderer.render(scene, camera);
+      target.width = canvas.width;
+      target.height = canvas.height;
+      target.getContext('2d').drawImage(canvas, 0, 0);
     },
     resize,
     dispose() {

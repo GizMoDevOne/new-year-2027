@@ -206,11 +206,15 @@ function starPolygon(x, y, radius, waist, turn) {
   return `polygon(${points.join(',')})`;
 }
 
+// What is left of the light of the sky while the letter comes closer.
+const DUSK = 0.45;
+
 // The printed star becomes an opening in the paper, and the visitor goes
-// through it. Nothing is copied or cross-faded: the sky seen in the star is the
-// one that stays on screen afterwards.
-function createStarCrossing(star) {
+// through it. The sky seen in the star is the one that stays on screen
+// afterwards; behind the letter there is only a dimmed picture of it.
+function createStarCrossing(star, cosmos) {
   const sky = $('#cosmos');
+  const still = $('#sky-still');
   const rim = $('#star-rim');
   const state = { open: 0, night: 0, turn: 0 };
   let fullRadius = 0;
@@ -223,6 +227,7 @@ function createStarCrossing(star) {
       const y = top + height / 2;
       if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return false;
       fullRadius = Math.hypot(window.innerWidth, window.innerHeight);
+      cosmos.copyTo(still);
       document.body.classList.add('is-crossing');
       this.draw();
       return true;
@@ -243,6 +248,7 @@ function createStarCrossing(star) {
     },
     end() {
       document.body.classList.remove('is-crossing');
+      still.width = 0; // gives its memory back
       [sky, rim].forEach((element) => element.style.removeProperty('clip-path'));
       Object.assign(state, { open: 0, night: 0, turn: 0 });
     }
@@ -257,7 +263,7 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
   const stage = $('.hero__art');
   const voyage = $('#voyage');
   const page = $('#main-content');
-  const crossing = createStarCrossing($('.letter-card__star'));
+  const crossing = createStarCrossing($('.letter-card__star'), cosmos);
   const status = $('#dispatch-status');
   const resetLabel = keepTexts(buttonLabel);
   const resetStatus = keepTexts(status);
@@ -390,9 +396,9 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
         .to('.dispatch-spark', { autoAlpha: 0.9, scale: 1, duration: 0.25, stagger: 0.07, ease: 'back.out(2)' }, 'crack+=1.5')
         .to('.dispatch-spark', { autoAlpha: 0, scale: 0.1, duration: 0.42, stagger: 0.04, ease: 'power2.in' }, 'crack+=1.9');
 
-      // 2. The room goes dark; only the star of the letter stays lit.
+      // 2. The night deepens; only the star of the letter stays lit.
       tl.addLabel('dusk', 'crack+=2.05')
-        .to('#cosmos', { opacity: 0, duration: 0.6, ease: 'sine.inOut' }, 'dusk')
+        .to('#cosmos, #sky-still', { opacity: DUSK, duration: 1, ease: 'sine.inOut' }, 'dusk-=0.4')
         // Pushed out of frame and back rather than faded, which is cheaper to draw.
         .to('.page-vignette', { scale: 3, duration: 0.6, ease: 'sine.inOut' }, 'dusk')
         .to('.orbit, .orbit-dot, .art-celestial-grid, .hero__scroll-hint, .hero .chapter-index', { autoAlpha: 0, duration: 0.55, ease: 'sine.inOut' }, 'dusk')

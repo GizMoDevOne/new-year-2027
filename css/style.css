@@ -94,7 +94,10 @@ a { text-decoration: none; }
    js/main.js widens both until the opening is larger than the screen. Flat
    colours on purpose: a gradient here costs several dropped frames. */
 .star-rim { position: fixed; inset: 0; z-index: 8; visibility: hidden; pointer-events: none; }
-.is-crossing .star-rim { visibility: visible; }
+/* A picture of the sky, dimmed: it stays behind the letter while the real one is in
+   the star. */
+.sky-still { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
+.is-crossing :is(.star-rim, .sky-still) { visibility: visible; }
 .is-crossing .letter-card__star { visibility: hidden; }
 .is-crossing #cosmos { z-index: 9; background: var(--night); }
 .is-crossing .page-vignette { z-index: 9; }
