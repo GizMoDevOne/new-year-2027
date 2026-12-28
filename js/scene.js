@@ -111,6 +111,7 @@ export function createCosmos() {
   let easedVoyage = 0;
   let rafId = 0;
   let running = false;
+  let ready = false;
   const clock = new THREE.Clock();
   let lastFrame = 0;
 
@@ -258,7 +259,7 @@ export function createCosmos() {
   };
 
   const start = () => {
-    if (running || document.hidden) return;
+    if (running || !ready || document.hidden) return;
     running = true;
     rafId = window.requestAnimationFrame(render);
   };
@@ -278,7 +279,11 @@ export function createCosmos() {
   resize();
   window.addEventListener('resize', resize, { passive: true });
   document.addEventListener('visibilitychange', onVisibilityChange);
-  start();
+  // The shaders are compiled aside: the page is being laid out at the same time.
+  renderer.compileAsync(scene, camera).catch(() => undefined).then(() => {
+    ready = true;
+    start();
+  });
 
   return {
     update(progress) {

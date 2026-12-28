@@ -302,6 +302,12 @@ function setupEnvelope(audio, cosmos, reducedMotion) {
     gsap.to(page, { opacity: 1, duration: 1.1, delay: 0.3, ease: 'sine.inOut', clearProps: 'opacity' });
   };
 
+  // A shortcut for the hand that reaches for the paper; the button remains the way
+  // for the keyboard and screen readers. Not before the envelope can be seen.
+  assembly.addEventListener('click', () => {
+    if (Number(getComputedStyle(wrap).opacity) > 0.5) button.click();
+  });
+
   button.addEventListener('click', () => {
     if (launched) return;
     launched = true;
@@ -553,6 +559,8 @@ function setupFinalLetter(audio, reducedMotion) {
   const resetLabel = keepTexts(buttonLabel);
   let opened = false;
   let openingTimeline = null;
+
+  envelope.addEventListener('click', () => button.click());
 
   button.addEventListener('click', () => {
     if (opened) return;
@@ -807,24 +815,35 @@ function setupAnimations(cosmos, audio, reducedMotion, yearReveal, astrolabe) {
   }
 
   gsap.registerPlugin(ScrollTrigger);
-  gsap.set('.hero__eyebrow, .hero__title, .hero__intro, .launch-button, .hero__bottomline', { autoAlpha: 0, y: 18 });
-  gsap.set('.envelope-wrap', { autoAlpha: 0, y: 22, rotate: -11, scale: 0.965 });
-  gsap.set('.hero__art .art-caption, .orbit, .orbit-dot, .art-celestial-grid', { autoAlpha: 0 });
-  const intro = gsap.timeline({ defaults: { ease: 'power3.out' }, delay: 0.12 });
-  intro.to('.hero__eyebrow', { autoAlpha: 1, y: 0, duration: 0.7 })
-    .to('.hero__title', { autoAlpha: 1, y: 0, duration: 1.05 }, '-=0.35')
-    .to('.hero__intro', { autoAlpha: 1, y: 0, duration: 0.7 }, '-=0.55')
-    .to('.launch-button', { autoAlpha: 1, y: 0, duration: 0.65 }, '-=0.35')
-    .to('.hero__bottomline', { autoAlpha: 1, y: 0, duration: 0.6 }, '-=0.35')
-    .to('.art-celestial-grid', { autoAlpha: 0.72, duration: 1.1 }, '-=0.8')
-    .to('.orbit--one', { autoAlpha: 1, duration: 0.8 }, '-=0.78')
-    .to('.orbit--two', { autoAlpha: 1, duration: 0.8 }, '-=0.62')
-    .to('.orbit-dot', { autoAlpha: 1, duration: 0.35, stagger: 0.12 }, '-=0.6')
-    .to('.art-caption', { autoAlpha: 1, duration: 0.65, stagger: 0.08 }, '-=0.6')
-    .to('.envelope-wrap', { autoAlpha: 1, y: 0, rotate: -7, scale: 1, duration: 1.25, ease: 'power2.out' }, '-=1.0')
-    .add(() => {
-      if (!document.body.classList.contains('is-in-flight')) floatEnvelope();
-    });
+  const desk = $('.hero__inner');
+  if (Number(getComputedStyle(desk).opacity) > 0.01) {
+    // The scripts came late and the visitor is already reading: nothing may
+    // vanish in order to enter again.
+    floatEnvelope();
+  } else {
+    gsap.set('.hero__eyebrow, .hero__title, .hero__intro, .launch-button, .hero__bottomline', { autoAlpha: 0, y: 18 });
+    // Never quite hidden: the graphics card would only discover it in the middle of
+    // the entrance, and stop everything for a fifth of a second.
+    gsap.set('.envelope-wrap', { opacity: 0.001, y: 22, rotate: -11, scale: 0.965 });
+    gsap.set('.hero__art .art-caption, .orbit, .orbit-dot, .art-celestial-grid', { autoAlpha: 0 });
+    desk.style.animation = 'none';
+    const intro = gsap.timeline({ defaults: { ease: 'power3.out' }, paused: true });
+    intro.to('.hero__eyebrow', { autoAlpha: 1, y: 0, duration: 0.7 })
+      .to('.hero__title', { autoAlpha: 1, y: 0, duration: 1.05 }, '-=0.35')
+      .to('.hero__intro', { autoAlpha: 1, y: 0, duration: 0.7 }, '-=0.55')
+      .to('.launch-button', { autoAlpha: 1, y: 0, duration: 0.65 }, '-=0.35')
+      .to('.hero__bottomline', { autoAlpha: 1, y: 0, duration: 0.6 }, '-=0.35')
+      .to('.art-celestial-grid', { autoAlpha: 0.72, duration: 1.1 }, '-=0.8')
+      .to('.orbit--one', { autoAlpha: 1, duration: 0.8 }, '-=0.78')
+      .to('.orbit--two', { autoAlpha: 1, duration: 0.8 }, '-=0.62')
+      .to('.orbit-dot', { autoAlpha: 1, duration: 0.35, stagger: 0.12 }, '-=0.6')
+      .to('.art-caption', { autoAlpha: 1, duration: 0.65, stagger: 0.08 }, '-=0.6')
+      .to('.envelope-wrap', { autoAlpha: 1, y: 0, rotate: -7, scale: 1, duration: 1.25, ease: 'power2.out' }, '-=1.0')
+      .add(() => {
+        if (!document.body.classList.contains('is-in-flight')) floatEnvelope();
+      });
+    whenSteady(() => intro.play());
+  }
 
   // Opacity alone, never visibility: a hidden button is skipped by the Tab key,
   // and reaching it is what scrolls its chapter into view.
@@ -1002,8 +1021,26 @@ function main() {
   setupRestart(resetEnvelope, resetFinalLetter, resetWish, yearReveal, animations);
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', main, { once: true });
-} else {
-  main();
+// The first images of a page are the slow ones: the graphics card meets the paper
+// and the wax, and whatever asks it a question meanwhile has to wait. The scenes,
+// then the entrance, start on an even rhythm, or after one second at most.
+function whenSteady(task) {
+  let last = performance.now();
+  let calm = 0;
+  const deadline = last + 1000;
+  const watch = () => {
+    const now = performance.now();
+    calm = now - last < 40 ? calm + 1 : 0;
+    last = now;
+    if (calm > 2 || now > deadline) task();
+    else requestAnimationFrame(watch);
+  };
+  requestAnimationFrame(watch);
 }
+
+// From the top, the desk is painted before anything else. Opened in the middle, by a
+// reload, the back button or a link to an act, the page must have its full height
+// and its texts from the first image, or the visitor would land somewhere else.
+const arrival = performance.getEntriesByType('navigation')[0]?.type;
+if (window.location.hash || arrival === 'reload' || arrival === 'back_forward') main();
+else whenSteady(main);

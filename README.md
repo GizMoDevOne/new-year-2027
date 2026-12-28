@@ -32,11 +32,11 @@ Pour modifier les quatre souhaits (titre, azimut, couleur, texte, phrase finale)
 
 ## Les cinq actes
 
-1. **Le bureau céleste** : enveloppe en papier CSS 3D, qui penche sous le pointeur et change de lumière. Au clic, le sceau de cire se fend, la lettre sort de sa poche, puis l'étoile imprimée s'ouvre et laisse passer vers le ciel de l'acte suivant.
+1. **Le bureau céleste** : enveloppe en papier CSS 3D, qui penche sous le pointeur et change de lumière. Au clic sur le bouton ou sur l'enveloppe, le sceau de cire se fend, la lettre sort de sa poche, puis l'étoile imprimée s'ouvre et laisse passer vers le ciel de l'acte suivant.
 2. **La carte du voyage** : planche d'atlas en SVG (projection conique, équateur, écliptique) qui reste à l'écran pendant que le défilement fait avancer le courrier. Il trace lui-même sa route, les constellations se dessinent à son passage, ses coordonnées sont lues dans la projection et un texte accompagne chacune des trois étapes. Sur petit écran, le cadre suit l'enveloppe au lieu de réduire la carte. Les textes des étapes s'éditent dans `.voyage-log`, dans `index.html`.
 3. **La fabrique à souhaits** : astrolabe Three.js en laiton patiné et acier bleui, avec limbe gradué, deux cardans et une aiguille. Les quatre boutons HTML posés sur les médaillons pilotent l'aiguille, les anneaux, l'accent coloré et la suite du récit. L'instrument s'assemble à l'arrivée, puis se démonte et laisse partir ses quatre étoiles vers l'acte IV.
 4. **La naissance de 2027** : la poussière des anneaux suit quatre étoiles jusqu'au centre, puis compose les chiffres à partir du masque typographique Instrument Serif. La scène reste à l'écran le temps de cette formation, qui suit le défilement.
-5. **La dernière lettre** : enveloppe et cire animées, puis lettre personnalisée avec signature, partage natif quand le navigateur le propose et copie du lien.
+5. **La dernière lettre** : enveloppe et cire animées, à ouvrir elle aussi par le bouton ou par le papier, puis lettre personnalisée avec signature, partage natif quand le navigateur le propose et copie du lien.
 
 ## Architecture
 
@@ -76,40 +76,36 @@ Seules `readLink()` et `chooseWish()` y écrivent. `chooseWish()` met aussi à j
 
 Ne pas ajouter `scroll-behavior: smooth` sur `html` : ScrollTrigger mesurerait mal ses positions à chaque redimensionnement. Le défilement doux est demandé au clic, dans `js/main.js`.
 
+### Ouverture de la page
+
+Le premier écran reste sombre jusqu'à ce que `js/main.js` joue l'entrée en scène, une fois le rythme d'affichage régulier. Si les scripts tardent, la feuille de style affiche tout d'elle-même après 2 secondes, et l'entrée n'est alors pas rejouée. Sans JavaScript, le premier écran est visible immédiatement.
+
+Les modules sont annoncés dans l'en-tête de `index.html` (`modulepreload`) pour être téléchargés ensemble. En ajouter un ou changer de version de Three.js demande de mettre cette liste à jour, sous l'import map.
+
 Les sons sont générés en temps réel avec la Web Audio API ; aucun fichier audio externe n'est requis. Rien ne se joue avant activation volontaire du bouton « Son ».
 
-## Finition V8
+## Comportements à préserver
 
-- Les timelines d'ouverture sont conservées et détruites lors d'une réinitialisation : aucun ancien tween ne doit reprendre après « Recommencer ».
-- Le redémarrage remet immédiatement le scroll, l'astrolabe, la route, la couleur, les particules et les états de la lettre à zéro.
-- La lettre finale reste masquée aux technologies d'assistance pendant son animation et n'est annoncée qu'une fois révélée ; le focus est alors déplacé vers elle.
-- La destination du premier acte reçoit le focus après l'expédition.
-- Les moteurs 3D de l'astrolabe et du millésime suspendent leur boucle hors écran et lorsque l'onglet est masqué. Le ciel de fond suspend également son rendu quand l'onglet est masqué.
-- Le ratio de pixels WebGL est plafonné ; le nombre d'étoiles et de particules est réduit sur petits écrans.
-- Le mode `prefers-reduced-motion` fige les mouvements décoratifs, conserve la route visible et présente directement les états essentiels.
-- L'AudioContext n'est créé qu'après activation du son. Si Web Audio n'est pas disponible, le contrôle est désactivé.
-- Les noms personnalisés conservent leur ponctuation et sont affichés comme texte, sans interprétation HTML.
-- Un lien d'évitement clavier donne accès au contenu principal.
+- « Recommencer » détruit les animations en cours et remet la page dans l'état d'une première visite : position, astrolabe, route, couleur, particules et lettres. Les noms, eux, restent : ils appartiennent au lien.
+- La lettre finale reste masquée aux technologies d'assistance pendant son animation ; le focus est déplacé vers elle une fois révélée. L'acte II reçoit le focus après l'ouverture du premier courrier.
+- Les scènes 3D de l'astrolabe et du millésime s'arrêtent hors écran et quand l'onglet est masqué ; le ciel de fond s'arrête quand l'onglet est masqué.
+- La résolution des scènes 3D est plafonnée, et le nombre d'étoiles et de particules réduit sur petit écran.
+- `prefers-reduced-motion` fige les mouvements décoratifs et présente directement les états essentiels.
+- Sans WebGL, l'instrument gravé en CSS et le titre « 2027 » remplacent les scènes 3D. Sans GSAP, le parcours reste complet, avec moins d'animations.
+- Les noms du lien sont affichés comme du texte, sans interprétation HTML, et coupés à 60 caractères.
+- Tout le parcours se fait au clavier : l'enveloppe cliquable n'est qu'un raccourci, le bouton reste la commande principale. Un lien d'évitement donne accès au contenu.
 
-## Contrôles à effectuer avant diffusion
+## Contrôles avant diffusion
 
-Contrôles statiques effectués pour cette édition :
-
-- syntaxe Node.js vérifiée pour les cinq modules JavaScript ;
-- CSS analysé sans erreur de parsing ;
-- 52 identifiants HTML uniques et références littérales JavaScript vérifiées ;
-- ressources locales référencées par le HTML présentes ;
-- présence et ordre des cinq actes vérifiés.
-
-Le rendu animé n'a pas pu être contrôlé visuellement dans le navigateur de l'environnement de génération. Avant d'envoyer le lien à tes proches, faire un essai sur Chrome/Firefox/Safari desktop et sur un téléphone :
+Le parcours a été contrôlé dans Chrome sur ordinateur et sur téléphone simulé : ouverture, voyage, quatre souhaits, 2027, dernière lettre, partage, redémarrage, clavier, animations réduites, absence de WebGL et absence de GSAP. Restent à essayer Firefox, Safari et un vrai téléphone :
 
 1. ouvrir la page avec `?to=Camille&from=Thomas` ;
 2. ouvrir le courrier initial et vérifier le passage vers la carte ;
 3. parcourir les trois étapes de la route ;
-4. sélectionner successivement les quatre souhaits et vérifier leur propagation jusqu'à 2027 et à la lettre ;
+4. choisir un souhait et vérifier qu'il se retrouve dans 2027 et dans la lettre ;
 5. ouvrir la dernière lettre, la partager, copier son lien puis recommencer ;
-6. refaire le parcours avec le son désactivé et avec `prefers-reduced-motion` activé ;
-7. vérifier qu'aucun contenu ne déborde en largeur sur un écran mobile.
+6. écouter l'ambiance sonore après activation du bouton « Son » ;
+7. vérifier qu'aucun contenu ne déborde en largeur sur le téléphone.
 
 ## Publication
 

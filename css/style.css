@@ -135,11 +135,17 @@ main { position: relative; z-index: 2; }
 .layout-wrap { width: min(1240px, 100%); margin: 0 auto; }
 .hero { min-height: max(760px, 100svh); padding-top: 130px; padding-bottom: 110px; }
 .hero__inner { min-height: 570px; display: grid; grid-template-columns: minmax(0, .92fr) minmax(420px, 1.08fr); align-items: center; gap: clamp(30px, 7vw, 100px); }
+/* The desk waits in the dark for the entrance played by js/main.js. When the
+   scripts are slow to come, it lights up without them. Never quite transparent,
+   so that the graphics card prepares the paper and the wax in the meantime. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .hero__inner { animation: light-up .8s ease-out 2s backwards; }
+}
 .hero__copy { position: relative; z-index: 3; padding-bottom: 16px; }
 .eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 13px; white-space: nowrap; color: var(--gold); font-size: var(--label); letter-spacing: .12em; line-height: 1.5; }
 .eyebrow__rule { display: inline-block; width: 29px; height: 1px; background: var(--gold); opacity: .8; }
 .eyebrow__number { margin-left: 10px; color: var(--faint); font-size: var(--label); }
-.hero__title { margin: 44px 0 24px; font-family: var(--serif); font-size: clamp(76px, min(9.2vw, 15.5svh), 142px); font-weight: 400; line-height: .78; letter-spacing: -.045em; }
+.hero__title { margin: 44px 0 24px; font-family: var(--serif); font-size: clamp(76px, min(9.2vw, 15.5svh), 142px); font-weight: 400; line-height: .78; letter-spacing: -.045em; white-space: nowrap; }
 .hero__title em, .section-title em, .final-letter__title em { color: var(--gold-light); font-weight: 400; }
 .hero__intro { max-width: 410px; color: var(--soft); font-size: var(--body); line-height: 1.85; }
 .text-link { position: relative; display: inline-flex; align-items: center; gap: 15px; padding: 15px 0; border: 0; border-bottom: 1px solid rgba(185,154,101,.65); background: transparent; color: var(--paper); text-transform: uppercase; font-size: var(--small); letter-spacing: .11em; transition: color .25s ease, border-color .25s ease, gap .25s ease; }
@@ -177,7 +183,8 @@ main { position: relative; z-index: 2; }
    paper as soon as it leans. */
 .envelope-shadow { position: absolute; z-index: -2; inset: 21% 2% -18%; border-radius: 50%; background: rgba(0,0,0,.42); filter: blur(24px); transform: translate3d(calc(var(--lean-x, 0) * -14px), calc(13px + var(--lean-y, 0) * -9px), -130px) rotate(4deg) scaleX(.97); transition: transform .65s cubic-bezier(.2,.7,.2,1); }
 .envelope-light-reflection { position: absolute; z-index: -1; inset: 7% 3% -5%; border-radius: 50%; background: radial-gradient(ellipse, rgba(224,195,142,.15), transparent 68%); filter: blur(26px); opacity: .6; transform: translateZ(-130px) scale(.95, .65); pointer-events: none; }
-.envelope-assembly { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(calc(var(--lean-y, 0) * -13deg)) rotateY(calc(var(--lean-x, 0) * 17deg)); transition: transform .65s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+.envelope-assembly { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(calc(var(--lean-y, 0) * -13deg)) rotateY(calc(var(--lean-x, 0) * 17deg)); transition: transform .65s cubic-bezier(.2,.7,.2,1); will-change: transform; cursor: pointer; }
+.is-dispatching .envelope-assembly { cursor: default; }
 .envelope { position: absolute; inset: 0; transform-style: preserve-3d; }
 .envelope__back { position: absolute; z-index: 0; inset: 0; overflow: hidden; border: 1px solid rgba(255,249,230,.58); border-radius: 3px; background: linear-gradient(145deg, #c9bea8 0%, #b8aa91 100%); box-shadow: 0 1px 0 rgba(255,255,255,.52) inset, 0 -2px 0 rgba(81,66,47,.16) inset, 0 13px 23px rgba(0,0,0,.18); transform: translateZ(-5px); }
 .envelope__back::after { content: ''; position: absolute; inset: 0; opacity: .18; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paper)' opacity='.48'/%3E%3C/svg%3E"); mix-blend-mode:multiply; }
@@ -317,6 +324,7 @@ main { position: relative; z-index: 2; }
 .toast { position: fixed; z-index: 50; left: 50%; bottom: 28px; max-width: calc(100vw - 40px); padding: 12px 18px; border: 1px solid rgba(185,154,101,.35); background: #172534; color: var(--paper); font-size: var(--small); letter-spacing: .03em; opacity: 0; transform: translate(-50%, 12px); pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
 
+@keyframes light-up { from { opacity: .001; } }
 @keyframes pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @keyframes hint-line { 0%, 100% { transform: scaleX(.55); opacity: .45; } 50% { transform: scaleX(1); opacity: 1; } }
 @keyframes sound-bars { from { height: 3px; } to { height: 12px; } }
@@ -784,6 +792,7 @@ main { position: relative; z-index: 2; }
   transform: translate(-50%, -50%) rotate(-1.1deg);
   perspective: 1300px;
   will-change: transform, opacity;
+  cursor: pointer;
 }
 .arrival-envelope__shadow {
   position: absolute;
