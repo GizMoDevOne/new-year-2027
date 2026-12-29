@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-29
+
+### Changed
+- The pause button is a single icon at every size, with its name in a tooltip.
+- The sound icon dances more clearly while the sound is on, and stays different from OFF when the animations are paused or reduced.
+- The footer is signed by its author instead of repeating the year.
+
 ## [0.1.1] - 2026-12-28
 
 ### Added

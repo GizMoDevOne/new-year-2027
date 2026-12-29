@@ -150,7 +150,7 @@ http://localhost:8000/?to=Camille&from=Thomas
 | Move over the envelope         | The paper leans and catches the light (mouse only)                  |
 | Drag an inner ring             | Turns it; a vertical swipe still scrolls the page                   |
 | Move over 2027                 | Stirs the dust; on a phone, slide a finger sideways                 |
-| **PAUSE** at the top           | Stops all that moves by itself; scrolling still tells the story     |
+| Pause icon at the top          | Stops all that moves by itself; scrolling still tells the story     |
 | `Tab`, `Enter`, `Space`        | The whole journey, with a visible focus and a link to skip the menu |
 
 ### Sound
@@ -202,7 +202,7 @@ new-year-2027/
 * **No `scroll-behavior: smooth` on `html`:** ScrollTrigger would measure wrong positions at every resize. Smooth scrolling is asked for on click.
 * **The first screen** waits for a steady frame rate before its entrance. If the scripts are late, the stylesheet shows everything by itself after 2 seconds.
 * **`modulepreload`:** every module is announced in the head of `index.html`, at the exact address used by the imports. Three.js is imported by its file name in four modules: change them and that list together when you change its version.
-* **`?v=2`:** browsers and hosts may keep a script or a stylesheet for days. When you publish a change, replace `?v=2` by the next number everywhere in `index.html` and `js/`, so that nobody mixes old and new files.
+* **`?v=3`:** browsers and hosts may keep a script or a stylesheet for days. When you publish a change, replace `?v=3` by the next number everywhere in `index.html` and `js/`, so that nobody mixes old and new files.
 * **No inline script nor style** in `index.html`: the security policy of `.htaccess` would refuse them.
 * **Plain signs:** each ✳, ↗ or ↘ in `index.html` is followed by `&#xFE0E;`. Without it, a phone may draw a colour emoji instead.
 
