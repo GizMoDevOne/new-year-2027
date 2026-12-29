@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { makeFacetedStar } from './astrolabe.js?v=2';
+import { makeFacetedStar } from './astrolabe.js?v=3';
 
 const NOOP = {
   setProgress() {},

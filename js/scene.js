@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { createConstellation } from './constellation.js?v=2';
+import { createConstellation } from './constellation.js?v=3';
 
 // The vault is a flat sheet that follows the camera, as if it were infinitely far.
 // Its unit is the tangent of the angle seen from the camera: 1 is 45 degrees aside.

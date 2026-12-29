@@ -1,8 +1,8 @@
-import { createCosmos } from './scene.js?v=2';
-import { createAstrolabe } from './astrolabe.js?v=2';
-import { createAudio } from './audio.js?v=2';
-import { createYearReveal } from './year-reveal.js?v=2';
-import { setupFarewell } from './farewell.js?v=2';
+import { createCosmos } from './scene.js?v=3';
+import { createAstrolabe } from './astrolabe.js?v=3';
+import { createAudio } from './audio.js?v=3';
+import { createYearReveal } from './year-reveal.js?v=3';
+import { setupFarewell } from './farewell.js?v=3';
 
 // Read by js/boot.js: every module has been found and understood.
 document.documentElement.classList.add('is-live');
@@ -163,8 +163,8 @@ function setupMotion(scenes, reducedMotion) {
     document.documentElement.classList.toggle('is-still', still);
     window.gsap?.getById('float')?.paused(still);
     scenes.forEach((scene) => scene.setStill(still));
-    $('.motion-toggle__label', button).textContent = still ? 'REPRENDRE' : 'PAUSE';
-    button.setAttribute('aria-label', still ? 'Reprendre les animations' : 'Pause des animations');
+    button.title = still ? 'Reprendre les animations' : 'Pause des animations';
+    button.setAttribute('aria-label', button.title);
   });
 }
 
