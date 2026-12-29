@@ -131,12 +131,13 @@ body.is-in-flight .dispatch-status i { background: #d7bd85; box-shadow: 0 0 10px
 
 .wordmark { display: inline-flex; align-items: center; gap: 12px; font-size: var(--small); letter-spacing: .14em; font-weight: 500; }
 .wordmark__symbol { color: var(--gold); font-size: 22px; line-height: 1; }
-.topbar__right { display: flex; align-items: center; gap: clamp(18px, 3vw, 42px); }
+.topbar__right { --gap: clamp(18px, 3vw, 42px); display: flex; align-items: center; gap: var(--gap); }
 .dispatch-status { color: var(--faint); font-size: var(--label); letter-spacing: .1em; }
 .dispatch-status i { display: inline-block; width: 5px; height: 5px; margin-right: 8px; border-radius: 50%; background: #91ae8d; box-shadow: 0 0 10px rgba(145, 174, 141, .7); vertical-align: 1px; animation: pulse 2.2s ease-in-out infinite; }
 .sound-toggle, .motion-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 30px; padding: 8px 0 8px 12px; border: 0; border-left: 1px solid rgba(233,224,204,.16); background: none; color: var(--soft); font-size: var(--label); letter-spacing: .1em; }
 .sound-toggle:hover { color: var(--paper); }
-.motion-toggle { justify-content: center; min-width: 34px; padding-right: 8px; }
+/* It fills the space between two rules, its own and the one of the sound button. */
+.motion-toggle { justify-content: center; width: 44px; margin-right: calc(var(--gap) * -1); padding-inline: 0; }
 .motion-toggle:hover .motion-toggle__icon { filter: brightness(1.35); }
 /* Two bars, then a triangle: drawn with borders alone. */
 .motion-toggle__icon { width: 8px; height: 10px; border: solid var(--gold); border-width: 0 2px; }
@@ -177,6 +178,7 @@ main { position: relative; z-index: 2; }
 .text-link__icon { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid rgba(185,154,101,.6); border-radius: 50%; color: var(--gold-light); font-size: 14px; transition: transform .3s ease, background .3s ease; }
 .text-link:hover .text-link__icon { transform: rotate(45deg); background: rgba(185,154,101,.12); }
 .text-link:focus-visible, .sound-toggle:focus-visible, .motion-toggle:focus-visible, .wish-point:focus-visible, .restart-button:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 6px; }
+.motion-toggle:focus-visible { outline-offset: 0; }
 .text-link, .wish-point, .restart-button { scroll-margin-block: calc(var(--bar) + 40px) 60px; }
 .sound-toggle:disabled { opacity: .48; cursor: not-allowed; }
 /* The way to the next act: a small lamp that calls, like a lighthouse far away. */
@@ -385,7 +387,6 @@ main { position: relative; z-index: 2; }
 @media (max-width: 760px) {
   :root { --page-pad: 23px; --bar: 65px; }
   .dispatch-status { display: none; }
-  .motion-toggle { min-width: 30px; }
   .chapter { min-height: auto; padding: 120px var(--page-pad) 90px; }
   .hero { min-height: 900px; min-height: 100svh; padding-top: 108px; padding-bottom: 90px; }
   .eyebrow { column-gap: 9px; letter-spacing: .06em; }
@@ -423,7 +424,8 @@ main { position: relative; z-index: 2; }
 }
 @media (max-width: 390px) {
   .wordmark { gap: 8px; }
-  .topbar__right { gap: 6px; }
+  .topbar__right { --gap: 6px; }
+  .motion-toggle { width: 36px; }
   .sound-toggle { gap: 7px; padding-left: 8px; }
   .sound-toggle__bars { gap: 1px; }
   .hero__title { font-size: min(64px, 19.5vw); }
