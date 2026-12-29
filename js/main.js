@@ -1,8 +1,8 @@
-import { createCosmos } from './scene.js?v=4';
-import { createAstrolabe } from './astrolabe.js?v=4';
-import { createAudio } from './audio.js?v=4';
-import { createYearReveal } from './year-reveal.js?v=4';
-import { setupFarewell } from './farewell.js?v=4';
+import { createCosmos } from './scene.js?v=5';
+import { createAstrolabe } from './astrolabe.js?v=5';
+import { createAudio } from './audio.js?v=5';
+import { createYearReveal } from './year-reveal.js?v=5';
+import { setupFarewell } from './farewell.js?v=5';
 
 // Read by js/boot.js: every module has been found and understood.
 document.documentElement.classList.add('is-live');

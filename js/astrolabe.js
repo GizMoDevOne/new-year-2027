@@ -469,7 +469,7 @@ export function createAstrolabe({ wishes, onAim }) {
     }));
     star.position.set(0, 0.09, 0.08);
     const button = host.querySelector(`[data-wish="${key}"]`);
-    const name = makeName(button.textContent);
+    const name = makeName(button.textContent.trim());
     name.position.z = glass.position.z;
     group.add(new THREE.Mesh(bezel, bezelMetal), glass, star, name);
     limb.add(group);
